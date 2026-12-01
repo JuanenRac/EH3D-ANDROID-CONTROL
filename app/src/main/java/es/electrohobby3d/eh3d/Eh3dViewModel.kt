@@ -80,6 +80,8 @@ sealed interface Page {
     data object Help : Page
     data object About : Page
     data object Languages : Page
+    /** The attachments of an `.eh3d` file of the phone. */
+    data object Attachments : Page
     /** Every setting and switch of the server, drawn from its contract. */
     data object ServerSettings : Page
     data class Machine(val id: String) : Page
