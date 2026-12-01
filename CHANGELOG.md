@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A drilling or routing job can be held (not tried on a phone or a machine):** Pause is offered on any running job. A held job is let go with Resume, a tool change keeps Confirm; with the spindle stopped the job asks twice (before the spindle starts and before the head goes back down), each with its own question and its own text, and one tap never answers both. The refusal `not_pausable` now reads "This job cannot be held."
+- **Settings of `server.cfg` can be changed by an administrator** where the server writes them (`PUT /settings/values`): the page says that a restart is needed and what is waiting, offers nothing while `settings_write` is off, and explains `409 settings_file`.
+- **The radius of the cutter is shown:** a routing job says when its paths are moved by it and warns when they are used as sent.
+- The contract of the settings is the current one of the server (111 settings), and the codes `cutter_does_not_fit`, `paths_changed`, `bad_setting`, `setting_not_writable`, `settings_file` and `settings_write_off` have their sentence in the eight languages. 4 tests; checked against a simulated server only.
 - **The contract of the settings of the server is the current one:** it has `grbl_laser_pause_confirm` (a paused job on a laser asks apart before the beam is switched on again; on by default, set in `server.cfg`, shown here read only; not tried on a machine). No other change.
 - **See the attachments of an `.eh3d` project (not tried on a phone):** More has a page that opens an `.eh3d` file kept on the phone and lists what it carries; text and pictures are shown inside the app and anything else can be saved as a copy. HTML and SVG are never drawn, nothing is run, a link is only written out, a program, script, page, archive or unknown file asks before it is saved, a content that does not match its SHA-256 is refused, names with `..` or absolute paths refuse the file, and entries and sizes are limited. The server is not used. 11 new tests, with cases shared with the iPhone app.
 

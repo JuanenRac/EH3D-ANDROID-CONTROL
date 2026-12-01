@@ -68,7 +68,7 @@ class SettingsContractTest {
 
     @Test fun theCopyIsTheContractOfTheServerWith110SettingsInSeventeenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(110, copy.settings.size)
+        assertEquals(111, copy.settings.size)
         assertEquals(17, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
@@ -103,13 +103,14 @@ class SettingsContractTest {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
         assertEquals(20, policy.size)
-        assertEquals(90, file.size)
+        assertEquals(84, file.size)
+        assertEquals(7, copy.settings.count { it.write.via == "api" })
         assertTrue(policy.all { it.write.method == "PUT" && writePath(it) == "/auth/policy" && it.role == "admin" })
         assertTrue(file.all { it.write.path == null && it.write.file == "server.cfg" })
     }
 
     @Test fun anAdministratorCanChangeEveryKeyOfThePolicyAndNoKeyOfTheFile() {
-        for (s in copy.settings) assertEquals(s.key, s.write.via == "policy", canWriteSetting("admin", s))
+        for (s in copy.settings) assertEquals(s.key, s.write.via != "file", canWriteSetting("admin", s))
     }
 
     @Test fun theCopyIsDrawnInItsSeventeenGroupsInOrder() {

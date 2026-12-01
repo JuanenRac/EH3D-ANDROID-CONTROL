@@ -17,7 +17,7 @@ const val CONTRACT_SCHEMA = "eh3d.settings.contract/1"
 /** The languages of the texts of the contract; every other language of the app reads the English text (a variant reads its main language). */
 val CONTRACT_LANGS: List<String> = listOf("en", "es", "de", "fr", "it", "ja", "zh", "pt")
 
-/** How a setting is written: `policy` (a route and a method) or `file` (set in server.cfg, no route). */
+/** How a setting is written: `policy` (the security page, a route and a method), `api` (written in server.cfg by `PUT /settings/values`, in force after a restart) or `file` (only in server.cfg, no route). */
 data class SettingWrite(val via: String, val method: String?, val path: String?, val file: String?)
 
 /** One setting of the server as its contract describes it. [default] and the values are plain: a boolean, a whole number (as a Long), a text or a list of them. */
@@ -41,6 +41,8 @@ data class LoadedContract(
     val contract: SettingsContract, val live: Boolean, val values: Map<String, Any?>, val serverVersion: String?, val why: String?,
     val light: Boolean = false, val hash: HashState? = null, val secretKeys: List<String> = emptyList(), val hiddenKeys: List<String> = emptyList(),
     val truncatedKeys: List<String> = emptyList(), val overriddenKeys: List<String> = emptyList(),
+    /** Saved in server.cfg and waiting for a restart (`pending_restart` of the full contract): the key and the value in the file; [values] keeps the running ones. */
+    val pending: Map<String, Any?> = emptyMap(),
 )
 
 /** One group of the page: its id, its label and its settings in the order of the contract. */
@@ -124,7 +126,9 @@ fun parseLiveContract(text: String): LoadedContract? {
     val root = JSONObject(text)
     val values = LinkedHashMap<String, Any?>()
     root.optJSONObject("values")?.let { v -> for (k in v.keys()) values[k] = plainValue(v.get(k)) }
-    return LoadedContract(contract, true, values, root.text("server_version"), null)
+    val pending = LinkedHashMap<String, Any?>()
+    root.optJSONObject("pending_restart")?.let { p -> for (k in p.keys()) pending[k] = plainValue(p.get(k)) }
+    return LoadedContract(contract, true, values, root.text("server_version"), null, pending = pending)
 }
 
 /**
@@ -186,8 +190,10 @@ private val ROLE_RANK = mapOf("viewer" to 0, "operator" to 1, "admin" to 2)
 fun roleAtLeast(have: String, need: String): Boolean = (ROLE_RANK[have] ?: -1) >= (ROLE_RANK[need] ?: Int.MAX_VALUE)
 
 /** Whether this role may change the setting through the API: the contract names a route for it, it is no secret and the role is enough. The scope of a token is the server's to check. */
-fun canWriteSetting(role: String, s: Setting): Boolean {
-    if (s.secret || s.write.via != "policy" || s.write.method.isNullOrEmpty() || s.write.path.isNullOrEmpty()) return false
+fun canWriteSetting(role: String, s: Setting, values: Map<String, Any?> = emptyMap()): Boolean {
+    if (s.secret || (s.write.via != "policy" && s.write.via != "api") || s.write.method.isNullOrEmpty() || s.write.path.isNullOrEmpty()) return false
+    // the server says it takes no change of server.cfg from a client
+    if (s.write.via == "api" && values["settings_write"] == false) return false
     if (s.role != null && !roleAtLeast(role, s.role)) return false
     return controlKind(s) != ControlKind.Generic
 }
@@ -228,18 +234,20 @@ fun parseTyped(s: Setting, input: String): Typed = when (controlKind(s)) {
     else -> Typed.Bad(Problem.Text)
 }
 
-/** The body of the write of a setting (`PUT /auth/policy`); a value looser than recommended is sent with `confirm_weak`. */
+/** The body of the write of a setting; a value of the security page that is looser than recommended is sent with `confirm_weak`. */
 fun writeBody(s: Setting, value: Any?, confirmWeak: Boolean): String {
     val json = JSONObject().put("key", s.key)
     json.put("value", if (value is List<*>) JSONArray(value) else value)
-    if (confirmWeak) json.put("confirm_weak", true)
+    if (confirmWeak && s.write.via == "policy") json.put("confirm_weak", true)
     return json.toString()
 }
 
 /** Whether the answer of a write says the key is read when the server starts; without a `changed` the contract's own `apply` decides. */
 fun restartRequired(answer: String, s: Setting): Boolean {
-    val changed = try { JSONObject(answer).optJSONObject("changed") } catch (_: Exception) { null }
-    return if (changed != null && changed.has("restart_required")) changed.optBoolean("restart_required") else s.apply == "restart"
+    val root = try { JSONObject(answer) } catch (_: Exception) { null }
+    // the security page answers what it did in `changed`; the route of server.cfg answers flat
+    val said = root?.optJSONObject("changed") ?: root
+    return if (said != null && said.has("restart_required")) said.optBoolean("restart_required") else s.apply == "restart"
 }
 
 /**

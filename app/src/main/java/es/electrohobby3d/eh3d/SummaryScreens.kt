@@ -34,6 +34,7 @@ fun warningText(w: WorkWarning): String {
         "far" -> trf("El trabajo empieza a %s mm de la esquina de la mesa: revise el desplazamiento y la unidad", *a)
         "scale" -> trf("El archivo de la máquina estira el trabajo (escala %s x %s, no 1)", *a)
         "out_of_course" -> trf("El plan lleva el eje %s %s mm más allá de su recorrido", *a)
+        "cutter_paths_as_sent" -> tr("Las trayectorias se usan tal como se enviaron: no se han desplazado el radio de la fresa de la máquina.")
         "units_supposed" -> tr("El archivo no declara cómo están escritos sus números; se leyeron con el formato elegido")
         else -> trf("Aviso del servidor: %s", *a)
     }
@@ -78,6 +79,7 @@ private fun SummaryFacts(view: JobView) {
             Text(if (s.outOfCourse) tr("Simulación en seco: el plan exacto sale del recorrido de un eje") else tr("Simulación en seco: el plan exacto queda dentro del recorrido de cada eje"), color = if (s.outOfCourse) Forge.Danger else Forge.Green)
             Text(tr("Alcance de los ejes (mm desde los finales)") + ": " + reachLine(r), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
+        if (view.cutterApplied) Text(tr("Las trayectorias mostradas están desplazadas el radio de la fresa: este es el camino que se corta."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         s.warnings.forEach { Text(warningText(it), color = Forge.Orange) }
     }
 }
