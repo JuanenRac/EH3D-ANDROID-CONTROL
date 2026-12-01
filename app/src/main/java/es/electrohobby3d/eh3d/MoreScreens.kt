@@ -119,6 +119,7 @@ fun MorePage(model: Eh3dViewModel) {
             Text(tr("Apagado por defecto. Lo que se encuentra solo se propone: nunca se conecta solo, y cualquier aparato de la red puede responder."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         Card {
+            Row(Modifier.fillMaxWidth().clickable { model.open(Page.Attachments) }.padding(vertical = 6.dp)) { Text(tr("Adjuntos de un archivo .eh3d"), color = Forge.Text) }
             Row(Modifier.fillMaxWidth().clickable { model.open(Page.Help) }.padding(vertical = 6.dp)) { Text(tr("Ayuda"), color = Forge.Text) }
             Row(Modifier.fillMaxWidth().clickable { model.open(Page.About) }.padding(vertical = 6.dp)) { Text(tr("Acerca de"), color = Forge.Text) }
         }
@@ -175,6 +176,7 @@ fun HelpPage(model: Eh3dViewModel) {
         tr("Trabajos") to tr("La pestaña Trabajos lista los trabajos del servidor. Un trabajo nunca arranca solo: ábralo y pulse Empezar con la máquina preparada. Cuando la máquina pide cambiar de herramienta, confirme desde aquí."),
         tr("Preparar un trabajo") to tr("En una máquina libre pulse Preparar trabajo. Elija qué se hace (taladrado, fresado, ambos o un programa de G-code) y el archivo del teléfono; el servidor lo planea y la app muestra las herramientas con su recuento. Apague las que no quiera hacer, o pulse Empezar aquí en una herramienta para omitir las anteriores en el orden del trabajo. Con Ambos se crean dos trabajos: el primero arranca y el segundo queda listo. Un programa de G-code se puede pausar, reanudar, cancelar y continuar desde la línea donde falló; al continuar, tras su confirmación la máquina vuelve sola al punto donde se paró y arranca el husillo si el programa lo tenía encendido; el refrigerante solo vuelve si activa esa opción."),
         tr("Impresoras 3D") to tr("La página de inicio muestra, solo para leer, las impresoras 3D que vigila el servidor: estado, temperaturas, progreso, tiempo restante, capa y alertas. Lo que una impresora no dice aparece como desconocido. Desde el teléfono no se les puede enviar nada. Si el servidor tiene la lista apagada, no aparece nada."),
+        tr("Adjuntos") to tr("En Más, Adjuntos de un archivo .eh3d: elija un proyecto guardado en el teléfono y verá sus hojas de datos, manuales y demás archivos. Los textos y las imágenes se ven dentro de la app; de lo demás se guarda una copia, y la app pregunta antes si puede ser peligroso. No se ejecuta nada y no se usa el servidor."),
         tr("Actualizar") to tr("En Más, Actualización desde GitHub: la app mira la última versión publicada de este proyecto, descarga el APK, comprueba que es de este mismo paquete y de la misma firma y se lo entrega al instalador de Android. Nunca instala nada sin su permiso."),
     )
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
