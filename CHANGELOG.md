@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.3] - Files attached to a project, holding a job and the settings a client may write (not tried on a phone)
+
 - **A drilling or routing job can be held (not tried on a phone or a machine):** Pause is offered on any running job. A held job is let go with Resume, a tool change keeps Confirm; with the spindle stopped the job asks twice (before the spindle starts and before the head goes back down), each with its own question and its own text, and one tap never answers both. The refusal `not_pausable` now reads "This job cannot be held."
 - **Settings of `server.cfg` can be changed by an administrator** where the server writes them (`PUT /settings/values`): the page says that a restart is needed and what is waiting, offers nothing while `settings_write` is off, and explains `409 settings_file`.
 - **The radius of the cutter is shown:** a routing job says when its paths are moved by it and warns when they are used as sent.
