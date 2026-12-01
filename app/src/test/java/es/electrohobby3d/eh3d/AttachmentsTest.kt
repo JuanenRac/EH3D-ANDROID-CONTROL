@@ -115,7 +115,7 @@ class AttachmentsTest {
     }
 
     @Test fun whatIsWrittenOutHasNothingHiddenAndIsNotEndless() {
-        assertEquals("a_b", Attachments.shownText("a‮b"))
+        assertEquals("a_b", Attachments.shownText("a\u202eb"))
         assertEquals(300, Attachments.shownText("y".repeat(900)).length)
     }
 
@@ -159,7 +159,7 @@ class AttachmentsTest {
         assertEquals(emptyList<String>(), Attachments.textBlocks(""))
         assertEquals(listOf("aaa", "bbb", "cc"), Attachments.textBlocks("aaa\nbbb\ncc", 5))
         assertEquals(listOf("abcde", "fg"), Attachments.textBlocks("abcdefg", 5))
-        assertEquals(listOf("ab", "😀c"), Attachments.textBlocks("ab😀c", 3))
+        assertEquals(listOf("ab", "\uD83D\uDE00c"), Attachments.textBlocks("ab\uD83D\uDE00c", 3))
     }
 
     @Test fun theSizeIsSaidInTheUnitsAPersonReads() {

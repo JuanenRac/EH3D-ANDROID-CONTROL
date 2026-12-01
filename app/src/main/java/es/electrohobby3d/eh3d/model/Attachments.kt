@@ -57,7 +57,7 @@ object Attachments {
 
     private val KINDS = setOf("pdf", "markdown", "text", "image", "report", "office", "project", "cad", "video", "audio", "archive")
     private val RUNS = Regex("""\.(exe|msi|com|scr|dll|bat|cmd|ps1|vbs|js|jar|sh|py|pl|rb|lnk|reg|hta|html?|xhtml|svgz?|xml|docm|xlsm|pptm|zip|7z|rar|gz|tar|iso|apk|app|dmg|deb|rpm)$""", RegexOption.IGNORE_CASE)
-    private val HIDDEN = Regex("""[\u0000-\u001f\u007f-\u009f​-‏ -‮⁠-⁩﻿]""")
+    private val HIDDEN = Regex("""[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]""")
     private val FORBIDDEN = Regex("""[<>:"/\\|?*]""")
     private val RESERVED = Regex("""^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$""", RegexOption.IGNORE_CASE)
     private val SHA = Regex("^[0-9a-f]{64}$")
