@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import es.electrohobby3d.eh3d.model.answersWithResume
+import es.electrohobby3d.eh3d.model.heldWithHeadClear
 import es.electrohobby3d.eh3d.model.HeadStatus
 import es.electrohobby3d.eh3d.model.Job
 import es.electrohobby3d.eh3d.model.JobStates
@@ -72,7 +74,9 @@ fun jobKindText(kind: String): String = when (kind) {
 }
 
 /** What the machine waits for, in a sentence. */
-fun pauseText(p: Pause): String = when (p.kind) {
+fun pauseText(p: Pause, jobKind: String): String = if (heldWithHeadClear(jobKind, p)) {
+    if (p.plunge) tr("El husillo vuelve a girar y el cabezal espera apartado. Compruebe que gira, mire la pieza y apártese. Reanudar mueve el cabezal y baja la herramienta a la pieza.") else if (p.powerOn) tr("El husillo está parado y el cabezal espera apartado de la pieza. Mire la máquina y apártese. Reanudar arranca el husillo; el trabajo vuelve a preguntar antes de que el cabezal regrese.") else tr("En pausa al final de un agujero o trayectoria, con el cabezal apartado de la pieza. Pulse Reanudar cuando esté listo.")
+} else when (p.kind) {
     "hold" -> tr("Trabajo en pausa: pulse Reanudar para que siga.")
     "resume" -> if (p.plunge) tr("Antes de que la herramienta baje a la pieza, confírmelo: el cabezal está sobre el punto; compruebe que el husillo gira, mire la pieza y apártese. Al pulsar Reanudar, baja y el trabajo continúa.") else if (p.powerOn) tr("Antes de volver a encender el husillo o el láser, confírmelo: mire el cabezal y la pieza, y apártese. Al pulsar Reanudar, se enciende y el trabajo continúa.") else tr("El trabajo sigue tras una parada: compruebe la máquina, el cero de trabajo y la herramienta, y apártese. Al pulsar Reanudar, la máquina vuelve sola al punto donde se paró y arranca el husillo si el programa lo tenía encendido.")
     "tool_change" -> trf("Ponga la herramienta %d y confirme.", p.tool ?: 0)
@@ -129,14 +133,17 @@ fun MachinePage(model: Eh3dViewModel, id: String) {
                 item {
                     Card(accent = Forge.Orange) {
                         Title(tr("La máquina espera"))
-                        Text(pauseText(p), color = Forge.Text)
-                        if (active.kind == "gcode") Button({ model.resume(active.id, p.question) }, enabled = model.canOrder) { Text(tr("Reanudar")) }
+                        Text(pauseText(p, active.kind), color = Forge.Text)
+                        if (answersWithResume(active.kind, p)) Button({ model.resume(active.id, p.question) }, enabled = model.canOrder) { Text(tr("Reanudar")) }
                         else Button({ model.confirm(active.id, p.question) }, enabled = model.canOrder) { Text(tr("Confirmar")) }
                     }
                 }
             }
-            if (active.kind == "gcode" && active.state == "running") item {
-                OutlinedButton({ model.pause(active.id) }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth()) { Text(tr("Pausar")) }
+            if (active.state == "running") item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton({ model.pause(active.id) }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth()) { Text(tr("Pausar")) }
+                    if (active.kind != "gcode") Text(tr("Al pausar, el trabajo se para al terminar el agujero o la trayectoria en curso."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                }
             }
             item {
                 Card(accent = color) {
@@ -291,13 +298,16 @@ fun JobPage(model: Eh3dViewModel, id: String) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (s.state == "ready") Button({ askStart = true }, enabled = model.canOrder) { Text(tr("Empezar")) }
                     if (JobStates.active(s.state)) Button({ askStop = true }, enabled = model.canOperate, colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR")) }
-                    if (s.kind == "gcode" && s.state == "running") OutlinedButton({ model.pause(s.id) }, enabled = model.canOperate) { Text(tr("Pausar")) }
-                    if (s.state == "waiting_operator" && s.kind == "gcode") Button({ model.resume(s.id, s.pause?.question) }, enabled = model.canOrder) { Text(tr("Reanudar")) }
+                    if (s.state == "running") OutlinedButton({ model.pause(s.id) }, enabled = model.canOperate) { Text(tr("Pausar")) }
+                    if (s.state == "waiting_operator" && answersWithResume(s.kind, s.pause)) Button({ model.resume(s.id, s.pause?.question) }, enabled = model.canOrder) { Text(tr("Reanudar")) }
                     else if (s.state == "waiting_operator") Button({ model.confirm(s.id, s.pause?.question) }, enabled = model.canOrder) { Text(tr("Confirmar")) }
                     if (JobStates.canGoOn(s.state)) OutlinedButton({ model.goOn(s) }, enabled = model.canOrder) { Text(tr("Seguir desde donde se detuvo")) }
                     if (!JobStates.active(s.state)) OutlinedButton({ askDelete = true }, enabled = model.canOperate) { Text(tr("Borrar")) }
                 }
-                s.pause?.let { Text(pauseText(it), color = Forge.Orange) }
+                s.pause?.let { Text(pauseText(it, s.kind), color = Forge.Orange) }
+                if (s.state == "running" && s.kind != "gcode") Text(tr("Al pausar, el trabajo se para al terminar el agujero o la trayectoria en curso."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                if (job.view.cutterApplied) Text(tr("Las trayectorias mostradas están desplazadas el radio de la fresa: este es el camino que se corta."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                if (job.view.warnings.any { it.code == "cutter_paths_as_sent" }) Text(tr("Las trayectorias se usan tal como se enviaron: no se han desplazado el radio de la fresa de la máquina."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                 model.resumeRefused?.let { (id, reason) -> if (id == s.id) Text(trf("El servidor no continúa este trabajo por sí solo: %s. Deje la máquina en condiciones, prepare de nuevo el trabajo e indique por dónde empezar.", reason), color = Forge.Danger) }
                 if (JobStates.canGoOn(s.state)) Text(tr("El servidor guardó lo que se pidió: se crea un trabajo nuevo que deja fuera lo ya hecho, sin elegir el archivo otra vez. Espera a que lo empiece y nada se mueve solo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (s.resumedFrom.isNotBlank()) Text(trf("Continúa el trabajo %s", s.resumedFrom), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)

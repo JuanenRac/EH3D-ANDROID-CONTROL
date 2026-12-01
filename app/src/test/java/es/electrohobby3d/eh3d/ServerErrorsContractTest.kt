@@ -25,6 +25,7 @@ class ServerErrorsContractTest {
         "authorization_required", "bad_bgcode", "bad_pnp_node", "bambu_lan_off", "bgcode_unsupported", "pnp_node_disabled", "pnp_node_exists", "pnp_node_not_ready", "pnp_nodes_full", "pnp_nodes_off",
         "stale_authorization", "unknown_pnp_node",
         "bad_printer", "printer_exists", "printers_full", "printers_off", "unknown_printer",
+        "cutter_does_not_fit", "paths_changed", "bad_setting", "setting_not_writable", "settings_file", "settings_write_off",
     )
 
     private fun load() { ServerErrors.install(table.readText(Charsets.UTF_8)) }
@@ -48,7 +49,7 @@ class ServerErrorsContractTest {
         load()
         val without = addedLater.filter { code -> ServerErrors.LANGUAGES.any { language -> ServerErrors.text(code, language) == null } }
         assertEquals(emptyList<String>(), without)
-        assertEquals(53, addedLater.size)
+        assertEquals(59, addedLater.size)
         assertEquals(addedLater.size, addedLater.toSet().size)
     }
 

@@ -866,7 +866,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         error.code == "outside_course" -> tr("Los pasos exactos del plan sacan un eje de su recorrido. Mueva el trabajo en la mesa, o ponga dry_run = warn en el ajuste de la máquina si sabe lo que hace.")
         error.code == "spindle_limit" -> tr("El trabajo pide más de lo que da el husillo de la máquina.")
         error.code == "bad_spindle" -> tr("Husillo o límites no válidos.")
-        error.code == "not_pausable" -> tr("Solo se puede pausar un trabajo de G-code.")
+        error.code == "not_pausable" -> tr("Este trabajo no se puede pausar. Deténgalo con Cancelar.")
         error.code == "not_in_state" -> tr("El trabajo ya no está en un estado que permita eso.")
         error.code == "not_stopped" -> tr("Solo se puede seguir desde un trabajo cancelado o fallido.")
         error.code == "no_work" -> tr("No queda nada por hacer: todas las herramientas están desactivadas o el trabajo ya está hecho.")

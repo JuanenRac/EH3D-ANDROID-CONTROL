@@ -13,6 +13,12 @@ fun JSONObject.dbl(name: String): Double? = if (has(name) && !isNull(name)) optD
 
 private fun JSONObject.int(name: String, default: Int = 0): Int = if (has(name) && !isNull(name)) optInt(name, default) else default
 
+/** Whether a job that waits is let go with Resume: a held job and the further questions of one that goes on (and every wait of a G-code job); a tool change and the start of the spindle are confirmed. */
+fun answersWithResume(jobKind: String, pause: Pause?): Boolean = jobKind == "gcode" || pause?.kind == "hold" || pause?.kind == "resume"
+
+/** Whether a wait is one of a held drilling or routing job, with the head clear of the work: it is told apart from the waits of a G-code job. */
+fun heldWithHeadClear(jobKind: String, pause: Pause): Boolean = (jobKind == "drill" || jobKind == "route") && (pause.kind == "hold" || (pause.kind == "resume" && (pause.powerOn || pause.plunge)))
+
 /** What a job waits for: put the tool of this number in (`tool_change`), confirm that the spindle runs (`spindle_start`), or, for a G-code job, `hold` (the operator paused it) and `resume` (it goes on after a stop and waits before its first move). */
 data class Pause(val kind: String, val tool: Int?, val question: String? = null, val powerOn: Boolean = false, val plunge: Boolean = false)
 
@@ -128,6 +134,8 @@ data class JobView(
     val spindleWarnings: List<SpindleWarning> = emptyList(),
     /** The exact steps of the plan followed on paper (null for a G-code job and for an older server), and what looks wrong in the work (empty when nothing does). */
     val dryRun: DryRun? = null, val warnings: List<WorkWarning> = emptyList(),
+    /** The paths of a routing job are moved by the radius of the cutter (false when the server says nothing of it). */
+    val cutterApplied: Boolean = false,
 ) {
     companion object { val EMPTY = JobView("", "", emptyList(), emptyList(), emptyList(), null, 0, emptyList(), 0.0, 0.0) }
 }
@@ -189,6 +197,7 @@ fun parseView(v: JSONObject): JobView {
             val values = w.optJSONArray("values")
             WorkWarning(w.str("code"), w.str("axis"), (0 until (values?.length() ?: 0)).map { values!!.optDouble(it) })
         },
+        v.optBoolean("cutter_applied", false),
     )
 }
 

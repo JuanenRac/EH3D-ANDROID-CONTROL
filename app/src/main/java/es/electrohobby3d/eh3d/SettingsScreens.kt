@@ -1,6 +1,6 @@
 // EH3D-ANDROID-CONTROL - the page of the settings of the server, drawn from its contract: the groups in the order of the contract and, for each setting, its label, help and warning in the language of the
 // app, the value in force, the default with a button to restore it, whether a change applies at once or needs a restart, and the control of its type (a switch, a number with its range and unit, a text, a
-// list, a choice). An administrator changes the ones the server changes while it runs (`PUT /auth/policy`); the ones set in server.cfg are shown with their value and say so; a secret never shows its
+// list, a choice). An administrator changes the ones the server changes while it runs (`PUT /auth/policy`) and the ones it writes in server.cfg (`PUT /settings/values`, in force after a restart, and the page says which are waiting); the ones only set in server.cfg are shown with their value and say so; a secret never shows its
 // value; a risky change is asked a second time. When the live contract cannot be read the copy kept in the app is shown, read-only, with the reason. The rules are in model/SettingsContract.kt.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
@@ -106,6 +106,7 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
                 else Text(st(if (role == "admin") "ssc_embedded" else "ssc_embedded_values", mapOf("why" to view.why.orEmpty())), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                 if (view != null && view.light && view.hash == HashState.Differs) Text(st("ssc_hash_differs"), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                 if (view != null && (!view.live || role != "admin")) Text(st("ssc_readonly_role"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                if (view != null && view.pending.isNotEmpty()) Text(st("ssc_restart_needed", mapOf("keys" to view.pending.keys.joinToString(", "))), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (view != null) {
@@ -142,7 +143,9 @@ private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, 
     val role = model.login?.role.orEmpty()
     val current = valueOf(s, view.values)
     val kind = controlKind(s)
-    val editable = view.live && canWriteSetting(role, s)
+    val editable = view.live && canWriteSetting(role, s, view.values)
+    // what server.cfg already holds and the server does not run yet is what a change starts from
+    val held = if (s.key in view.pending) view.pending[s.key] else current
     val busy = model.settingsBusy == s.key
     val serverSecret = s.key in view.secretKeys
     val keptBack = s.key in view.hiddenKeys
@@ -177,32 +180,34 @@ private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, 
             if (s.default != null) Text(st("ssc_default") + ": " + saidValue(s.default), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             if (!editable) {
                 if (s.write.via == "file") Text(st("ssc_in_file"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                if (view.live && s.write.via == "api" && view.values["settings_write"] == false) Text(st("ssc_write_off"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             } else {
                 when (kind) {
                     ControlKind.Switch -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(saidValue((current ?: s.default) == true), Modifier.weight(1f), color = Forge.Text)
-                        Switch((current ?: s.default) == true, { ask(s, it) }, enabled = !busy)
+                        Text(saidValue((held ?: s.default) == true), Modifier.weight(1f), color = Forge.Text)
+                        Switch((held ?: s.default) == true, { ask(s, it) }, enabled = !busy)
                     }
                     ControlKind.Number, ControlKind.Text, ControlKind.ListOf -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            draft ?: shownValue(if (kind == ControlKind.ListOf) current else (current ?: s.default)), { onDraft(it) }, Modifier.weight(1f), singleLine = true,
+                            draft ?: shownValue(if (kind == ControlKind.ListOf) held else (held ?: s.default)), { onDraft(it) }, Modifier.weight(1f), singleLine = true,
                             isError = typed is Typed.Bad, label = unitLabel,
                             keyboardOptions = KeyboardOptions(keyboardType = if (kind == ControlKind.Number) KeyboardType.Number else KeyboardType.Text),
                         )
-                        Button({ if (typed is Typed.Ok) ask(s, typed.value) }, enabled = !busy && typed is Typed.Ok && !sameValue(typed.value, current)) { Text(st("ssc_save")) }
+                        Button({ if (typed is Typed.Ok) ask(s, typed.value) }, enabled = !busy && typed is Typed.Ok && !sameValue(typed.value, held)) { Text(st("ssc_save")) }
                     }
                     ControlKind.Select -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val shown = draft ?: shownValue(current ?: s.default)
+                            val shown = draft ?: shownValue(held ?: s.default)
                             s.choices.forEach { choice -> FilterChip(shown == choice, { onDraft(choice) }, { Text(choice) }) }
                         }
-                        Button({ if (typed is Typed.Ok) ask(s, typed.value) }, enabled = !busy && typed is Typed.Ok && !sameValue(typed.value, current)) { Text(st("ssc_save")) }
+                        Button({ if (typed is Typed.Ok) ask(s, typed.value) }, enabled = !busy && typed is Typed.Ok && !sameValue(typed.value, held)) { Text(st("ssc_save")) }
                     }
                     ControlKind.Generic -> Unit
                 }
-                if (canRestore(true, s, current)) OutlinedButton({ ask(s, s.default) }, enabled = !busy) { Text(st("ssc_restore")) }
+                if (canRestore(true, s, held)) OutlinedButton({ ask(s, s.default) }, enabled = !busy) { Text(st("ssc_restore")) }
             }
         }
+        if (s.key in view.pending) Text(st("ssc_pending", mapOf("value" to saidValue(view.pending[s.key]))), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
         if (typed is Typed.Bad) {
             val problem = when (typed.problem) {
                 Problem.Number -> st("ssc_bad_number", mapOf("min" to (s.min ?: ""), "max" to (s.max ?: "")))
