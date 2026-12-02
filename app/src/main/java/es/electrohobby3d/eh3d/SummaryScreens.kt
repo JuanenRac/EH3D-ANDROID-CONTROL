@@ -19,6 +19,7 @@ import es.electrohobby3d.eh3d.model.ServerLink
 import es.electrohobby3d.eh3d.model.LinkState
 import es.electrohobby3d.eh3d.model.StopNote
 import es.electrohobby3d.eh3d.model.StopOutcome
+import es.electrohobby3d.eh3d.model.ServerWarnings
 import es.electrohobby3d.eh3d.model.WorkWarning
 import es.electrohobby3d.eh3d.model.formatDuration
 import es.electrohobby3d.eh3d.model.reachLine
@@ -36,7 +37,7 @@ fun warningText(w: WorkWarning): String {
         "out_of_course" -> trf("El plan lleva el eje %s %s mm más allá de su recorrido", *a)
         "cutter_paths_as_sent" -> tr("Las trayectorias se usan tal como se enviaron: no se han desplazado el radio de la fresa de la máquina.")
         "units_supposed" -> tr("El archivo no declara cómo están escritos sus números; se leyeron con el formato elegido")
-        else -> trf("Aviso del servidor: %s", *a)
+        else -> ServerWarnings.line(w.code, Tr.language, w.detail) ?: trf("Aviso del servidor: %s", *a)
     }
 }
 

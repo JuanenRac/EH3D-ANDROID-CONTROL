@@ -307,7 +307,7 @@ fun JobPage(model: Eh3dViewModel, id: String) {
                 s.pause?.let { Text(pauseText(it, s.kind), color = Forge.Orange) }
                 if (s.state == "running" && s.kind != "gcode") Text(tr("Al pausar, el trabajo se para al terminar el agujero o la trayectoria en curso."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (job.view.cutterApplied) Text(tr("Las trayectorias mostradas están desplazadas el radio de la fresa: este es el camino que se corta."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
-                if (job.view.warnings.any { it.code == "cutter_paths_as_sent" }) Text(tr("Las trayectorias se usan tal como se enviaron: no se han desplazado el radio de la fresa de la máquina."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+                job.view.warnings.forEach { Text(warningText(it), color = Forge.Orange, style = MaterialTheme.typography.bodySmall) }
                 model.resumeRefused?.let { (id, reason) -> if (id == s.id) Text(trf("El servidor no continúa este trabajo por sí solo: %s. Deje la máquina en condiciones, prepare de nuevo el trabajo e indique por dónde empezar.", reason), color = Forge.Danger) }
                 if (JobStates.canGoOn(s.state)) Text(tr("El servidor guardó lo que se pidió: se crea un trabajo nuevo que deja fuera lo ya hecho, sin elegir el archivo otra vez. Espera a que lo empiece y nada se mueve solo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (s.resumedFrom.isNotBlank()) Text(trf("Continúa el trabajo %s", s.resumedFrom), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
