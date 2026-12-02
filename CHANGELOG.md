@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The README says that 27 limits can only be lowered and gives the current test count (517):** the settings paragraphs and the test count of the README in the eight languages match the code; the translations have no native review.
 - **Limits can only be lowered from the settings page:** the copy of the settings contract is the current one of the server (27 limits with `write.mode = "tighten_only"`). For these keys the page accepts only values from the minimum of the range up to the lower of the value the server runs with and the one waiting in `server.cfg` (a limit cannot be raised in two steps either), says so under the key and that raising it is done in `server.cfg`, and does not offer the default when it is higher. The refusal `setting_not_stricter` (`422`) has its sentence in the eight languages. New shared cases (`limit_cases.json`) for both phone apps and 7 new tests; checked against a simulated server only.
 
 ## [0.2.3] - Files attached to a project, holding a job and the settings a client may write (not tried on a phone)
