@@ -61,6 +61,16 @@ class ServerErrorsContractTest {
         assertEquals(kept.toSet(), ServerErrors.codes())
     }
 
+    @Test fun `paths_changed tells in the eight languages that the way the tools cut counts, not the paths alone`() {
+        load()
+        val marks = mapOf(
+            "en" to "spindle speed", "es" to "velocidad del husillo", "it" to "velocità del mandrino", "de" to "Spindeldrehzahl", "fr" to "vitesse de la broche",
+            "pt" to "velocidade do fuso", "zh" to "主轴转速", "ja" to "スピンドル回転数",
+        )
+        assertEquals(ServerErrors.LANGUAGES.toSet(), marks.keys)
+        for ((language, mark) in marks) assertTrue("paths_changed in $language", ServerErrors.text("paths_changed", language)!!.contains(mark))
+    }
+
     @Test fun `the new codes are told in each language and not in English alone`() {
         load()
         for (code in listOf("laser_estop_latched", "printer_latched", "thermal_runaway", "slice_off")) {
