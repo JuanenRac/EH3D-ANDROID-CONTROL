@@ -143,8 +143,8 @@ data class JobView(
 /** The dry run of a plan: how far each axis goes (X, Y, Z in mm from the switches), the steps, the seconds they take and whether every axis stays inside its course. */
 data class DryRun(val minMm: List<Double>, val maxMm: List<Double>, val endMm: List<Double>, val steps: Long, val seconds: Double, val withinCourse: Boolean)
 
-/** What looks wrong in the work: `tiny`, `too_big`, `far`, `scale`, `out_of_course` or `units_supposed` (no numbers), the numbers it is about in [values] (mm) and, for the last, the [axis]. */
-data class WorkWarning(val code: String, val axis: String, val values: List<Double>)
+/** What looks wrong in the work (the codes of docs/warning-codes.json of the server): the numbers it is about in [values] (mm), the [axis] for `out_of_course` and the [detail] for the ones that name something (`rack_unknown_field`). */
+data class WorkWarning(val code: String, val axis: String, val values: List<Double>, val detail: String = "")
 
 /** One excess of a tool over the spindle: `rpm_above_max`, `rpm_below_min`, `feed_xy_above_max` or `feed_z_above_max`, the tool, the value asked for and the limit. */
 data class SpindleWarning(val code: String, val tool: Int, val value: Int, val limit: Int)
@@ -195,7 +195,7 @@ fun parseView(v: JSONObject): JobView {
         parseDryRun(v.optJSONObject("dry_run")),
         (0 until (workWarnings?.length() ?: 0)).mapNotNull { workWarnings!!.optJSONObject(it) }.map { w ->
             val values = w.optJSONArray("values")
-            WorkWarning(w.str("code"), w.str("axis"), (0 until (values?.length() ?: 0)).map { values!!.optDouble(it) })
+            WorkWarning(w.str("code"), w.str("axis"), (0 until (values?.length() ?: 0)).map { values!!.optDouble(it) }, w.str("detail"))
         },
         v.optBoolean("cutter_applied", false),
     )

@@ -2,6 +2,7 @@ package es.electrohobby3d.eh3d
 
 import es.electrohobby3d.eh3d.model.LinkFailure
 import es.electrohobby3d.eh3d.model.ServerLink
+import es.electrohobby3d.eh3d.model.ServerWarnings
 import es.electrohobby3d.eh3d.model.LinkPolicy
 import es.electrohobby3d.eh3d.model.LinkState
 import es.electrohobby3d.eh3d.model.NoticeKind
@@ -215,6 +216,18 @@ class SharedCasesTest {
                 if (input.has("value")) assertEquals(where, Typed.Ok(input.getLong("value")), typed)
                 else assertEquals(where, Typed.Bad(when (input.getString("problem")) { "stricter" -> Problem.Stricter; "number" -> Problem.Number; else -> error("problem") }), typed)
             }
+        }
+    }
+
+    // ---- the sentence of a warning of the work
+    @Test fun aWarningIsWrittenWithTheSentenceOfTheCatalogInTheLanguageOfTheCase() {
+        ServerWarnings.install(File("src/main/assets/warning-codes.json").readText(Charsets.UTF_8))
+        val cases = JSONObject(text("warning_cases")).getJSONArray("cases").objects()
+        assertTrue(cases.size >= 20)
+        for (c in cases) {
+            val name = c.getString("name")
+            val line = ServerWarnings.line(c.getString("code"), c.getString("language"), c.getString("detail"))
+            assertEquals(name, c.stringOrNull("expect"), line)
         }
     }
 }
