@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Limits can only be lowered from the settings page:** the copy of the settings contract is the current one of the server (27 limits with `write.mode = "tighten_only"`). For these keys the page accepts only values from the minimum of the range up to the lower of the value the server runs with and the one waiting in `server.cfg` (a limit cannot be raised in two steps either), says so under the key and that raising it is done in `server.cfg`, and does not offer the default when it is higher. The refusal `setting_not_stricter` (`422`) has its sentence in the eight languages. New shared cases (`limit_cases.json`) for both phone apps and 7 new tests; checked against a simulated server only.
+
 ## [0.2.3] - Files attached to a project, holding a job and the settings a client may write (not tried on a phone)
 
 - **A drilling or routing job can be held (not tried on a phone or a machine):** Pause is offered on any running job. A held job is let go with Resume, a tool change keeps Confirm; with the spindle stopped the job asks twice (before the spindle starts and before the head goes back down), each with its own question and its own text, and one tap never answers both. The refusal `not_pausable` now reads "This job cannot be held."
