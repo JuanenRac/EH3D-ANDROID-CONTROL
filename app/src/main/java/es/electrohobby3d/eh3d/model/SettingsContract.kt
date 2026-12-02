@@ -17,8 +17,11 @@ const val CONTRACT_SCHEMA = "eh3d.settings.contract/1"
 /** The languages of the texts of the contract; every other language of the app reads the English text (a variant reads its main language). */
 val CONTRACT_LANGS: List<String> = listOf("en", "es", "de", "fr", "it", "ja", "zh", "pt")
 
-/** How a setting is written: `policy` (the security page, a route and a method), `api` (written in server.cfg by `PUT /settings/values`, in force after a restart) or `file` (only in server.cfg, no route). */
-data class SettingWrite(val via: String, val method: String?, val path: String?, val file: String?)
+/**
+ * How a setting is written: `policy` (the security page, a route and a method), `api` (written in server.cfg by `PUT /settings/values`, in force after a restart) or `file` (only in server.cfg, no route).
+ * [mode] is `any` (any value in the range) or `tighten_only` (a limit a client may only make stricter: with [stricter] `lower`, a value higher than the one in force is refused with `setting_not_stricter`).
+ */
+data class SettingWrite(val via: String, val method: String?, val path: String?, val file: String?, val mode: String? = null, val stricter: String? = null)
 
 /** One setting of the server as its contract describes it. [default] and the values are plain: a boolean, a whole number (as a Long), a text or a list of them. */
 data class Setting(
@@ -52,7 +55,7 @@ data class SettingsGroup(val id: String, val label: Map<String, String>, val set
 enum class ControlKind { Switch, Number, Text, Select, ListOf, Generic }
 
 /** What is wrong with what a person typed, before anything is sent. */
-enum class Problem { Number, Text, Choice }
+enum class Problem { Number, Text, Choice, Stricter }
 
 /** What a person typed for a setting: the value to send, or what the app found wrong. */
 sealed interface Typed {
@@ -99,7 +102,7 @@ private fun parseSetting(o: JSONObject): Setting? {
     return Setting(
         key = key, group = o.text("group").orEmpty(), type = o.text("type").orEmpty(), default = if (o.has("default")) plainValue(o.get("default")) else null,
         apply = o.text("apply") ?: "restart",
-        write = SettingWrite(write.text("via").orEmpty(), write.text("method"), write.text("path"), write.text("file")),
+        write = SettingWrite(write.text("via").orEmpty(), write.text("method"), write.text("path"), write.text("file"), write.text("mode"), write.text("stricter")),
         role = o.text("role"), scope = o.text("scope"), confirmWhenLooser = o.optBoolean("confirm_when_looser", false), secret = o.optBoolean("secret", false),
         risk = o.text("risk") ?: "none", min = o.whole("min"), max = o.whole("max"), unit = o.text("unit"), maxLength = o.whole("max_length")?.toInt(), format = o.text("format"),
         choices = if (values == null) emptyList() else (0 until values.length()).map { values.get(it).toString() },
@@ -198,6 +201,22 @@ fun canWriteSetting(role: String, s: Setting, values: Map<String, Any?> = emptyM
     return controlKind(s) != ControlKind.Generic
 }
 
+/** Whether a client may only make this setting stricter, that is lower (`write.mode = tighten_only`, `write.stricter = lower`). Raising such a limit is done in server.cfg. */
+fun isTightenOnly(s: Setting): Boolean = s.write.mode == "tighten_only" && s.write.stricter == "lower"
+
+/**
+ * The highest value a client may send for a limit that can only be made stricter: the lower of the value the server runs with and the one waiting in server.cfg (a limit cannot be raised in two steps
+ * either), and never more than the top of its range. Null for a setting that is not such a limit, and when nothing at all is known. With no value known (the copy alone) it is the top of the range.
+ */
+fun tightenCeiling(s: Setting, values: Map<String, Any?> = emptyMap(), pending: Map<String, Any?> = emptyMap()): Long? {
+    if (!isTightenOnly(s)) return null
+    val known = listOfNotNull(valueOf(s, values) as? Long, pending[s.key] as? Long)
+    return (listOfNotNull(s.max) + known).minOrNull()
+}
+
+/** Whether the default of a setting may be offered as a restore: a limit that can only be lowered does not offer a default that is above the value in force ([ceiling]); raising it is done in server.cfg. */
+fun defaultAllowed(s: Setting, ceiling: Long?): Boolean = ceiling == null || (s.default as? Long)?.let { it <= ceiling } != false
+
 /** The route of the contract without the `/api/v1` that the client adds. */
 fun writePath(s: Setting): String = (s.write.path ?: "").removePrefix("/api/v1")
 
@@ -219,11 +238,16 @@ fun canRestore(editable: Boolean, s: Setting, current: Any?): Boolean = editable
 
 private val WHOLE_NUMBER = Regex("^-?\\d{1,15}$")
 
-/** Checks what was typed against the contract before anything is sent: the type, the range of a number, the length of a text and the choices of an enum. */
-fun parseTyped(s: Setting, input: String): Typed = when (controlKind(s)) {
+/**
+ * Checks what was typed against the contract before anything is sent: the type, the range of a number, the length of a text and the choices of an enum. For a limit that can only be made stricter,
+ * [ceiling] (see [tightenCeiling]) is the highest value accepted: a number in the range but above it is [Problem.Stricter].
+ */
+fun parseTyped(s: Setting, input: String, ceiling: Long? = null): Typed = when (controlKind(s)) {
     ControlKind.Number -> {
         val n = if (WHOLE_NUMBER.matches(input.trim())) input.trim().toLong() else null
-        if (n == null || n < (s.min ?: Long.MIN_VALUE) || n > (s.max ?: Long.MAX_VALUE)) Typed.Bad(Problem.Number) else Typed.Ok(n)
+        if (n == null || n < (s.min ?: Long.MIN_VALUE) || n > (s.max ?: Long.MAX_VALUE)) Typed.Bad(Problem.Number)
+        else if (ceiling != null && isTightenOnly(s) && n > ceiling) Typed.Bad(Problem.Stricter)
+        else Typed.Ok(n)
     }
     ControlKind.Text ->
         if (s.type == "integer") { if (WHOLE_NUMBER.matches(input.trim())) Typed.Ok(input.trim().toLong()) else Typed.Bad(Problem.Number) }

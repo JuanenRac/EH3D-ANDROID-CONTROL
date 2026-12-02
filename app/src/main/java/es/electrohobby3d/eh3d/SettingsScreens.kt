@@ -48,10 +48,13 @@ import es.electrohobby3d.eh3d.model.canWriteSetting
 import es.electrohobby3d.eh3d.model.contractText
 import es.electrohobby3d.eh3d.model.controlKind
 import es.electrohobby3d.eh3d.model.groupSettings
+import es.electrohobby3d.eh3d.model.defaultAllowed
 import es.electrohobby3d.eh3d.model.isHighRisk
+import es.electrohobby3d.eh3d.model.isTightenOnly
 import es.electrohobby3d.eh3d.model.parseTyped
 import es.electrohobby3d.eh3d.model.sameValue
 import es.electrohobby3d.eh3d.model.shownValue
+import es.electrohobby3d.eh3d.model.tightenCeiling
 import es.electrohobby3d.eh3d.model.unitText
 import es.electrohobby3d.eh3d.model.unlistedSettings
 import es.electrohobby3d.eh3d.model.valueOf
@@ -150,7 +153,9 @@ private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, 
     val serverSecret = s.key in view.secretKeys
     val keptBack = s.key in view.hiddenKeys
     val cut = s.key in view.truncatedKeys
-    val typed = draft?.let { parseTyped(s, it) }
+    // a limit that a client may only lower: nothing above the lower of the value that runs and the one waiting in the file is accepted
+    val ceiling = tightenCeiling(s, view.values, view.pending)
+    val typed = draft?.let { parseTyped(s, it, ceiling) }
     val note = model.settingsNotes[s.key]
     val warning = contractText(s.warning, language)
     val unit = unitText(s.unit)
@@ -171,6 +176,7 @@ private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, 
         if (notInCopy) Pill(st("ssc_unknown"), Forge.Dim)
         if (kind == ControlKind.Number && s.min != null && s.max != null) Text(s.min.toString() + "–" + s.max + (if (unit.isEmpty()) "" else " " + unit), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         if (kind == ControlKind.ListOf) Text(st("ssc_list_hint"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        if ((view.live || view.light) && isTightenOnly(s) && ceiling != null) Text(st("ssc_tighten_hint", mapOf("min" to (s.min ?: ""), "max" to ceiling)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         if (s.secret || serverSecret) {
             Text("●●●  " + st("ssc_secret"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         } else if (keptBack) {
@@ -204,7 +210,8 @@ private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, 
                     }
                     ControlKind.Generic -> Unit
                 }
-                if (canRestore(true, s, held)) OutlinedButton({ ask(s, s.default) }, enabled = !busy) { Text(st("ssc_restore")) }
+                // the default of such a limit is offered only when it is not above the one in force: raising it is done in server.cfg
+                if (canRestore(true, s, held) && defaultAllowed(s, ceiling)) OutlinedButton({ ask(s, s.default) }, enabled = !busy) { Text(st("ssc_restore")) }
             }
         }
         if (s.key in view.pending) Text(st("ssc_pending", mapOf("value" to saidValue(view.pending[s.key]))), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
@@ -213,6 +220,7 @@ private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, 
                 Problem.Number -> st("ssc_bad_number", mapOf("min" to (s.min ?: ""), "max" to (s.max ?: "")))
                 Problem.Text -> st("ssc_bad_text", mapOf("n" to (s.maxLength ?: 0)))
                 Problem.Choice -> st("ssc_bad_choice")
+                Problem.Stricter -> st("ssc_bad_stricter", mapOf("min" to (s.min ?: ""), "max" to (ceiling ?: "")))
             }
             Text(problem, color = Forge.Danger, style = MaterialTheme.typography.bodySmall)
         }

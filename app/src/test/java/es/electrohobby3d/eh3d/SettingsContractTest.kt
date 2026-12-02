@@ -16,10 +16,12 @@ import es.electrohobby3d.eh3d.model.Typed
 import es.electrohobby3d.eh3d.model.canRestore
 import es.electrohobby3d.eh3d.model.canWriteSetting
 import es.electrohobby3d.eh3d.model.contractText
+import es.electrohobby3d.eh3d.model.defaultAllowed
 import es.electrohobby3d.eh3d.model.controlKind
 import es.electrohobby3d.eh3d.model.genericSetting
 import es.electrohobby3d.eh3d.model.groupSettings
 import es.electrohobby3d.eh3d.model.isHighRisk
+import es.electrohobby3d.eh3d.model.isTightenOnly
 import es.electrohobby3d.eh3d.model.loadContract
 import es.electrohobby3d.eh3d.model.parseContract
 import es.electrohobby3d.eh3d.model.parseLiveContract
@@ -30,6 +32,7 @@ import es.electrohobby3d.eh3d.model.unitText
 import es.electrohobby3d.eh3d.model.roleAtLeast
 import es.electrohobby3d.eh3d.model.saveSetting
 import es.electrohobby3d.eh3d.model.shownValue
+import es.electrohobby3d.eh3d.model.tightenCeiling
 import es.electrohobby3d.eh3d.model.unlistedSettings
 import es.electrohobby3d.eh3d.model.valueOf
 import es.electrohobby3d.eh3d.model.writeBody
@@ -103,8 +106,9 @@ class SettingsContractTest {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
         assertEquals(20, policy.size)
-        assertEquals(84, file.size)
-        assertEquals(7, copy.settings.count { it.write.via == "api" })
+        assertEquals(57, file.size)
+        assertEquals(34, copy.settings.count { it.write.via == "api" })
+        assertEquals(7, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })
         assertTrue(policy.all { it.write.method == "PUT" && writePath(it) == "/auth/policy" && it.role == "admin" })
         assertTrue(file.all { it.write.path == null && it.write.file == "server.cfg" })
     }
@@ -226,6 +230,64 @@ class SettingsContractTest {
         assertEquals(Typed.Ok(1L), parseTyped(number(), "1"))
         assertEquals(Typed.Ok(9L), parseTyped(number(), "9"))
         for (bad in listOf("0", "10", "-3", "x", "", "1.5", "99999999999999999")) assertEquals(bad, Typed.Bad(Problem.Number), parseTyped(number(), bad))
+    }
+
+    private fun limit() = setting(
+        entry("max_body_mb", type = "integer", default = "8", apply = "restart", extra = "\"min\":1,\"max\":256", write = """{"via":"api","method":"PUT","path":"/api/v1/settings/values","file":"server.cfg","mode":"tighten_only","stricter":"lower"}"""),
+    ).single()
+
+    @Test fun twentySevenLimitsOfTheCopyCanOnlyBeMadeStricter() {
+        val limits = copy.settings.filter { isTightenOnly(it) }
+        assertEquals(27, limits.size)
+        assertEquals(limits, copy.settings.filter { it.write.mode == "tighten_only" })
+        assertTrue(limits.all { it.write.via == "api" && it.write.stricter == "lower" && it.min != null && it.max != null && controlKind(it) == ControlKind.Number })
+        assertTrue(copy.settings.none { it.write.mode != null && it.write.mode != "tighten_only" && it.write.mode != "any" })
+        assertTrue(limits.all { canWriteSetting("admin", it) })
+    }
+
+    @Test fun theSentenceOfTheRefusalIsInTheCopyInEightLanguagesWithItsThreeHoles() {
+        val root = JSONObject(File("src/main/assets/settings-contract.json").readText(Charsets.UTF_8))
+        val tighten = root.getJSONObject("write").getJSONObject("api").getJSONObject("tighten")
+        assertEquals("setting_not_stricter", tighten.getString("code"))
+        val message = tighten.getJSONObject("message")
+        for (lang in CONTRACT_LANGS) for (hole in listOf("{key}", "{current}", "{wanted}")) assertTrue("$lang $hole", message.getString(lang).contains(hole))
+    }
+
+    @Test fun aLimitIsOfferedUpToTheLowerOfTheValueThatRunsAndTheOneInTheFileAndNeverAboveItsRange() {
+        val s = limit()
+        assertEquals(8L, tightenCeiling(s, mapOf("max_body_mb" to 8L)))
+        assertEquals(4L, tightenCeiling(s, mapOf("max_body_mb" to 8L), mapOf("max_body_mb" to 4L)))
+        assertEquals(4L, tightenCeiling(s, mapOf("max_body_mb" to 4L), mapOf("max_body_mb" to 8L)))
+        assertEquals(256L, tightenCeiling(s, mapOf("max_body_mb" to 900L)))
+        assertEquals(256L, tightenCeiling(s, emptyMap()))
+        assertEquals(256L, tightenCeiling(s, mapOf("max_body_mb" to "x"), mapOf("max_body_mb" to null)))
+        assertNull(tightenCeiling(number(), mapOf("n" to 5L)))
+        assertFalse(isTightenOnly(number()))
+    }
+
+    @Test fun aNumberAboveTheCeilingIsRefusedBeforeItIsSentAndTheCeilingAndTheMinimumAreAccepted() {
+        val s = limit()
+        assertEquals(Typed.Bad(Problem.Stricter), parseTyped(s, "9", 8L))
+        assertEquals(Typed.Ok(8L), parseTyped(s, "8", 8L))
+        assertEquals(Typed.Ok(1L), parseTyped(s, "1", 8L))
+        assertEquals(Typed.Bad(Problem.Number), parseTyped(s, "0", 8L))
+        assertEquals(Typed.Bad(Problem.Number), parseTyped(s, "300", 8L))
+        assertEquals(Typed.Ok(200L), parseTyped(s, "200"))
+        assertEquals(Typed.Ok(50L), parseTyped(number().copy(max = 100), "50", 8L))
+    }
+
+    @Test fun theDefaultOfALimitIsNotOfferedWhenItIsAboveTheValueInForce() {
+        val s = limit()
+        assertTrue(defaultAllowed(s, null))
+        assertTrue(defaultAllowed(s, 8L))
+        assertTrue(defaultAllowed(s, 100L))
+        assertFalse(defaultAllowed(s, 4L))
+    }
+
+    @Test fun theRefusalOfALimitComesBackWithItsCode() {
+        val result = runBlocking { saveSetting({ _, _, _ -> throw ApiException(422, "setting_not_stricter", "max_body_mb is 8") }, limit(), 9L, false) }
+        assertTrue(result is SaveResult.Refused)
+        assertEquals("setting_not_stricter", (result as SaveResult.Refused).error.code)
     }
 
     @Test fun anIntegerWithNoRangeIsStillAWholeNumber() {

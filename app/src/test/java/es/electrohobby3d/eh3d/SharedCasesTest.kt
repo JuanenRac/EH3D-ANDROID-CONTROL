@@ -7,13 +7,19 @@ import es.electrohobby3d.eh3d.model.LinkState
 import es.electrohobby3d.eh3d.model.NoticeKind
 import es.electrohobby3d.eh3d.model.StopNote
 import es.electrohobby3d.eh3d.model.StopOutcome
+import es.electrohobby3d.eh3d.model.Problem
+import es.electrohobby3d.eh3d.model.Typed
 import es.electrohobby3d.eh3d.model.classifyFailure
+import es.electrohobby3d.eh3d.model.defaultAllowed
 import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.followStops
+import es.electrohobby3d.eh3d.model.parseContract
 import es.electrohobby3d.eh3d.model.parseFleet
+import es.electrohobby3d.eh3d.model.parseTyped
 import es.electrohobby3d.eh3d.model.parseView
 import es.electrohobby3d.eh3d.model.reachLine
 import es.electrohobby3d.eh3d.model.startSummary
+import es.electrohobby3d.eh3d.model.tightenCeiling
 import es.electrohobby3d.eh3d.model.warningArgs
 import org.json.JSONArray
 import org.json.JSONObject
@@ -181,6 +187,34 @@ class SharedCasesTest {
                 assertEquals("$example: fields that the app neither reads nor ignores", emptySet<String>(), found - read - ignored)
             }
             for (field in read) assertTrue("the code never reads \"$field\"", source.contains("\"$field\""))
+        }
+    }
+
+    // ---- the limits a client may only lower
+    private fun plainMap(o: JSONObject): Map<String, Any?> = o.keys().asSequence().associateWith { k -> (o.get(k) as? Number)?.toLong() }
+
+    @Test fun aLimitOffersOnlyValuesDownFromTheLowerOfTheValueInForceAndTheOneInTheFile() {
+        val root = JSONObject(text("limit_cases"))
+        val parsed = root.getJSONObject("settings").let { all ->
+            all.keys().asSequence().associateWith { name ->
+                val doc = JSONObject().put("schema", "eh3d.settings.contract/1").put("languages", JSONArray()).put("groups", JSONArray()).put("settings", JSONArray().put(all.getJSONObject(name)))
+                parseContract(doc.toString())!!.settings.single()
+            }
+        }
+        val cases = root.getJSONArray("cases").objects()
+        assertTrue(cases.size >= 6)
+        for (c in cases) {
+            val name = c.getString("name")
+            val s = parsed.getValue(c.getString("setting"))
+            val ceiling = tightenCeiling(s, plainMap(c.getJSONObject("values")), plainMap(c.getJSONObject("pending")))
+            assertEquals(name, if (c.isNull("ceiling")) null else c.getLong("ceiling"), ceiling)
+            assertEquals(name, c.getBoolean("restore_default_offered"), defaultAllowed(s, ceiling))
+            for (input in c.getJSONArray("inputs").objects()) {
+                val where = name + " / " + input.getString("text")
+                val typed = parseTyped(s, input.getString("text"), ceiling)
+                if (input.has("value")) assertEquals(where, Typed.Ok(input.getLong("value")), typed)
+                else assertEquals(where, Typed.Bad(when (input.getString("problem")) { "stricter" -> Problem.Stricter; "number" -> Problem.Number; else -> error("problem") }), typed)
+            }
         }
     }
 }
