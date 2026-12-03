@@ -26,6 +26,9 @@ import es.electrohobby3d.eh3d.model.parseJob
 import es.electrohobby3d.eh3d.model.parseJobs
 import es.electrohobby3d.eh3d.model.parseMeasure
 import es.electrohobby3d.eh3d.model.JobView
+import es.electrohobby3d.eh3d.model.Checked
+import es.electrohobby3d.eh3d.model.LaserObjects
+import es.electrohobby3d.eh3d.model.ObjectList
 import es.electrohobby3d.eh3d.model.RefreshRule
 import es.electrohobby3d.eh3d.model.RetryRules
 import es.electrohobby3d.eh3d.model.MachineSafety
@@ -235,6 +238,14 @@ open class Eh3dApi(
 
     /** The machines of the plugins of the server (laser, pick-and-place, printer...) with what each says of itself in `detail`; the ones of the drilling and routing machines are in the fleet. */
     suspend fun workMachines(): List<WorkMachine> = parseWorkMachines(call("/work/machines"))
+
+    /** The objects of a vector job of a laser machine with the layers its operations give and the limits of the machine (`POST .../laser/objects`, scope `jobs:prepare`); [body] is the job (`LaserObjects.listBody`). Nothing is created. */
+    suspend fun laserObjects(machine: String, body: String): ObjectList =
+        LaserObjects.parseList(call("/work/machines/${q(machine)}/laser/objects", "POST", body)) ?: throw ApiException(200, "bad_json", "the answer is not a list of objects")
+
+    /** Asks the server to check the changes of the objects against the job and the machine (`POST .../laser/objects/check`). A broken rule is `422 bad_objects` (see `LaserObjects.refusalOf`). Nothing is applied to a job and nothing is sent to a machine. */
+    suspend fun checkLaserObjects(machine: String, body: String): Checked =
+        LaserObjects.parseChecked(call("/work/machines/${q(machine)}/laser/objects/check", "POST", body)) ?: throw ApiException(200, "bad_json", "the answer is not a check of the changes")
 
     /** The feeder and head nodes of the pick-and-place machines, with their health as the server last saw it (read only; a server where the nodes are switched off answers 501). */
     suspend fun pnpNodes(): List<PnpNode> = parsePnpNodes(call("/pnp/nodes"))
