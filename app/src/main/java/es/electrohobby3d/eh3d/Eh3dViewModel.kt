@@ -51,6 +51,13 @@ import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.fleetStates
 import es.electrohobby3d.eh3d.model.resumeRefusal
 import es.electrohobby3d.eh3d.model.HeadStatus
+import es.electrohobby3d.eh3d.model.Checked
+import es.electrohobby3d.eh3d.model.Drawing
+import es.electrohobby3d.eh3d.model.LaserObjects
+import es.electrohobby3d.eh3d.model.LaserObjectsTexts
+import es.electrohobby3d.eh3d.model.ObjectEdit
+import es.electrohobby3d.eh3d.model.ObjectList
+import es.electrohobby3d.eh3d.model.Preview
 import es.electrohobby3d.eh3d.model.Quality
 import es.electrohobby3d.eh3d.model.Job
 import es.electrohobby3d.eh3d.model.JobStates
@@ -88,6 +95,30 @@ sealed interface Page {
     data class JobPage(val id: String) : Page
     /** The page that prepares a job on a machine: what to do, the file, its tools and where to start. */
     data class Prepare(val machine: String) : Page
+    /** The settings of single objects of a laser job: the objects of a vector job, the changes to each one and the check of the server. */
+    data class LaserObjects(val machine: String) : Page
+}
+
+/** The job the objects were listed for and the list the server gave. */
+data class LoadedObjects(val drawing: Drawing, val list: ObjectList)
+
+/** What the page of the objects of a laser job holds: the job as it was typed, what the server listed, what the person typed for each object, the choices, the answer of the check and the sentence of a problem. */
+data class LaserObjectsUi(
+    val machine: String = "",
+    val drawingText: String = LaserObjects.EXAMPLE_DRAWING,
+    val loaded: LoadedObjects? = null,
+    val edits: Map<String, ObjectEdit> = emptyMap(),
+    val excess: String = "reject",
+    val maxText: String = "",
+    val checked: Checked? = null,
+    val problem: String = "",
+    val busy: Boolean = false,
+) {
+    /** What the rules would say about the changes typed, before anything is sent; null while no list is loaded. */
+    val preview: Preview? get() = loaded?.let { LaserObjects.previewOf(it.list, edits, excess, maxText) }
+
+    /** True when the changes can go to the server to be checked: a list, at least one change and no rule broken. */
+    val canCheck: Boolean get() = !busy && preview?.let { it.first == null && it.overrides.isNotEmpty() } == true
 }
 
 /** What became of the last change of a setting: it was saved (or not) and the sentence to say it, in the language of the app. */
@@ -182,6 +213,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var dollarAllowed: Boolean? by mutableStateOf(null); private set
     /** The job being prepared, and the text of the G-code programs started from here (to go on from the line where one stopped without choosing the file again). */
     var prepare by mutableStateOf(PrepareUi()); private set
+    /** The page of the settings of single objects of a laser job. */
+    var laserObjects by mutableStateOf(LaserObjectsUi()); private set
     /** The number format a person chose for the drilling files that declare none; empty while none is chosen. Kept on the phone. */
     var drillFormat by mutableStateOf(preferences.getString("drill_format", "").orEmpty().takeIf { it in Prepare.DRILL_FORMATS }.orEmpty()); private set
     private val gcodeSources = HashMap<String, Pair<String, String>>()
@@ -651,6 +684,87 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         open(Page.Prepare(summary.machine))
         prepare = PrepareUi(work = Work.Gcode, gcodeName = source?.first.orEmpty(), gcode = text, skip = Prepare.resumeSkip(summary.line, if (text.isEmpty()) summary.line else Prepare.lineCount(text)))
         if (text.isNotEmpty()) previewGcode(summary.machine)
+    }
+
+    // ---- the settings of single objects of a laser job (an operator; the server only checks the changes: nothing is applied to a job or sent to a machine)
+    /** Opens the page of the objects of a laser machine with the example job and nothing chosen. */
+    fun openLaserObjects(machineId: String) {
+        if (!canOperate) return
+        open(Page.LaserObjects(machineId))
+        laserObjects = LaserObjectsUi(machine = machineId)
+    }
+
+    /** The job as the person types or pastes it: what was listed and checked before is not of this text any more. */
+    fun setObjectsDrawing(text: String) { laserObjects = laserObjects.copy(drawingText = text, loaded = null, edits = emptyMap(), checked = null, problem = "") }
+
+    fun useObjectsExample() = setObjectsDrawing(LaserObjects.EXAMPLE_DRAWING)
+
+    /** Asks the server for the objects of the job that is typed. A text that is not a job is said at once and nothing is sent. */
+    fun listLaserObjects() {
+        val ui = laserObjects
+        if (ui.busy || !canOperate) return
+        val parsed = LaserObjects.parseDrawing(ui.drawingText)
+        val drawing = parsed.value
+        if (drawing == null) {
+            laserObjects = ui.copy(loaded = null, checked = null, problem = lo(if (parsed.reason == "syntax") "lo_bad_json" else "lo_bad_shape"))
+            return
+        }
+        laserObjects = ui.copy(busy = true, checked = null, problem = "")
+        viewModelScope.launch {
+            try {
+                val list = api.laserObjects(ui.machine, LaserObjects.listBody(drawing))
+                // a list that comes back after the text was changed is of another job: thrown away
+                if (laserObjects.drawingText == ui.drawingText) laserObjects = laserObjects.copy(loaded = LoadedObjects(drawing, list), edits = emptyMap(), excess = "reject", maxText = "", problem = if (list.objects.isEmpty()) lo("lo_no_objects") else "")
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                laserObjects = laserObjects.copy(loaded = null, problem = objectsProblem(error))
+            } finally { laserObjects = laserObjects.copy(busy = false) }
+        }
+    }
+
+    /** What a person typed for one key of one object; the answer of an earlier check is not of this any more. */
+    fun editObject(id: String, key: String, value: String) {
+        val ui = laserObjects
+        val e = ui.edits[id] ?: ObjectEdit()
+        val next = when (key) {
+            "power" -> e.copy(power = value)
+            "speed" -> e.copy(speed = value)
+            "passes" -> e.copy(passes = value)
+            "mode" -> e.copy(mode = value)
+            "layer" -> e.copy(layer = value)
+            else -> return
+        }
+        laserObjects = ui.copy(edits = ui.edits + (id to next), checked = null)
+    }
+
+    fun setObjectsExcess(word: String) { laserObjects = laserObjects.copy(excess = word, checked = null) }
+    fun setObjectsMax(text: String) { laserObjects = laserObjects.copy(maxText = text.filter { it.isDigit() }.take(5), checked = null) }
+
+    /** Sends the changes to the server to be checked, only when the rules here find nothing wrong. */
+    fun checkLaserObjects() {
+        val ui = laserObjects
+        val loaded = ui.loaded ?: return
+        val preview = ui.preview ?: return
+        if (!ui.canCheck || !canOrder) return
+        val onExcess = LaserObjects.allowedExcess(loaded.list.limits, ui.excess)
+        laserObjects = ui.copy(busy = true, problem = "")
+        viewModelScope.launch {
+            try {
+                val checked = api.checkLaserObjects(ui.machine, LaserObjects.checkBody(loaded.drawing, loaded.list, preview, onExcess, ui.maxText))
+                // an answer for changes that were edited meanwhile is not shown
+                val now = laserObjects
+                if (now.loaded === ui.loaded && now.edits == ui.edits && now.excess == ui.excess && now.maxText == ui.maxText) laserObjects = now.copy(checked = checked)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                laserObjects = laserObjects.copy(checked = null, problem = objectsProblem(error))
+            } finally { laserObjects = laserObjects.copy(busy = false) }
+        }
+    }
+
+    /** The sentence of a refusal of the routes of the objects: the rule that failed and the object when the server says them, else the usual sentence of the error. */
+    private fun objectsProblem(error: ApiException): String {
+        val refusal = LaserObjects.refusalOf(error.code, error.message.orEmpty())
+        return if (refusal != null) lo("lo_preview_bad", mapOf("why" to LaserObjectsTexts.codeText(refusal.code, Tr.language), "id" to refusal.objectId)) else errorText(error)
     }
 
     fun setWork(work: Work) { prepare = prepare.copy(work = work) }

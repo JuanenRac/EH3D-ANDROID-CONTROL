@@ -102,6 +102,10 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         } else if (w.interlocks.isNotEmpty() && !model.canAdmin) {
             Text(tr("Solo un administrador puede soltar el enclavamiento de una máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
+        // the settings of single objects of a laser job: an operator only; the server only checks the changes
+        if (w.plugin == "laser" && model.canOperate) {
+            OutlinedButton({ model.openLaserObjects(w.id) }, modifier = Modifier.fillMaxWidth()) { Text(lo("lo_title")) }
+        }
         val queue = MachineSafety.activeJobs(model.workJobs, w.id)
         if (queue.isNotEmpty()) {
             Title(tr("Trabajos en la cola"))

@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import es.electrohobby3d.eh3d.model.EmbeddedContract
+import es.electrohobby3d.eh3d.model.LaserObjectsTexts
 import es.electrohobby3d.eh3d.model.ServerErrors
 import es.electrohobby3d.eh3d.model.ServerWarnings
 import es.electrohobby3d.eh3d.model.SettingsTexts
@@ -46,6 +47,7 @@ object Tr {
         ServerErrors.ensureLoaded { app.assets.open("server-errors.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }
         ServerWarnings.ensureLoaded { app.assets.open("warning-codes.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }
         SettingsTexts.ensureLoaded { app.assets.open("settings-texts.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }
+        LaserObjectsTexts.ensureLoaded { app.assets.open("laser-objects-texts.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }
         EmbeddedContract.ensureLoaded { app.assets.open("settings-contract.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }
     }
 
