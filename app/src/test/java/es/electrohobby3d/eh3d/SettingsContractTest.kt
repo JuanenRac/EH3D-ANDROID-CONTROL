@@ -69,9 +69,9 @@ class SettingsContractTest {
 
     // ---- the copy of the app
 
-    @Test fun theCopyIsTheContractOfTheServerWith110SettingsInSeventeenGroups() {
+    @Test fun theCopyIsTheContractOfTheServerWith121SettingsInSeventeenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(111, copy.settings.size)
+        assertEquals(121, copy.settings.size)
         assertEquals(17, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
@@ -105,9 +105,9 @@ class SettingsContractTest {
     @Test fun theTwentyKeysOfThePolicyHaveTheirRouteAndTheOthersAreSetInTheFile() {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
-        assertEquals(20, policy.size)
-        assertEquals(57, file.size)
-        assertEquals(34, copy.settings.count { it.write.via == "api" })
+        assertEquals(25, policy.size)
+        assertEquals(58, file.size)
+        assertEquals(38, copy.settings.count { it.write.via == "api" })
         assertEquals(7, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })
         assertTrue(policy.all { it.write.method == "PUT" && writePath(it) == "/auth/policy" && it.role == "admin" })
         assertTrue(file.all { it.write.path == null && it.write.file == "server.cfg" })
@@ -238,7 +238,7 @@ class SettingsContractTest {
 
     @Test fun twentySevenLimitsOfTheCopyCanOnlyBeMadeStricter() {
         val limits = copy.settings.filter { isTightenOnly(it) }
-        assertEquals(27, limits.size)
+        assertEquals(31, limits.size)
         assertEquals(limits, copy.settings.filter { it.write.mode == "tighten_only" })
         assertTrue(limits.all { it.write.via == "api" && it.write.stricter == "lower" && it.min != null && it.max != null && controlKind(it) == ControlKind.Number })
         assertTrue(copy.settings.none { it.write.mode != null && it.write.mode != "tighten_only" && it.write.mode != "any" })

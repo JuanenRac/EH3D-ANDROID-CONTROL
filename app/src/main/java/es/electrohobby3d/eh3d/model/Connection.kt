@@ -79,7 +79,7 @@ fun parseSessions(text: String): List<AuthSession> {
 data class WorkMachine(
     val id: String, val name: String, val plugin: String, val state: String, val latched: Boolean, val detail: List<Pair<String, String>>,
     val job: String = "", val simulatorOnly: Boolean = false, val interlocks: List<Interlock> = emptyList(), val autoStart: Boolean = false,
-    val limits: TempLimits? = null, val heaters: List<Heater> = emptyList(),
+    val limits: TempLimits? = null, val heaters: List<Heater> = emptyList(), val bambu: BambuOrders = BambuOrders(),
 )
 
 /** The machines of the answer `{"machines": [...]}` that are not of the `bungard` plugin (those are the fleet the app already shows). Nested objects are shown as `a.b`, lists by their size. */
@@ -94,6 +94,7 @@ fun parseWorkMachines(text: String): List<WorkMachine> {
             m.str("id"), m.str("name", m.str("id")), m.str("plugin"), m.str("state", "idle"), held.isNotEmpty(), lines,
             job = m.str("job"), simulatorOnly = MachineSafety.simulatorOnly(detail, m.optJSONObject("capabilities")), interlocks = held,
             autoStart = MachineSafety.startsByItself(detail), limits = MachineSafety.limits(detail), heaters = MachineSafety.heaters(detail),
+            bambu = BambuOrders.from(detail),
         )
     }
 }
