@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import es.electrohobby3d.eh3d.model.isTextProgram
 import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.Candidate
 import es.electrohobby3d.eh3d.model.ConnectionSettings
@@ -858,6 +859,21 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         } catch (error: ApiException) {
             if (error.unauthorized) signOutQuietly()
             if (format == drillFormat && Prepare.samePlanInput(st, prepare.side(side))) prepare = prepare.with(side, prepare.side(side).copy(view = null, error = prepareError(error)))
+        }
+    }
+
+    /** A file of the phone for a 3D printer: the server checks it and queues it held. Nothing is started here. */
+    fun sendPrintFile(machineId: String, uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                val picked = read(uri)
+                if (!isTextProgram(picked.text)) { message = tr("El archivo no es un programa de texto (G-code)."); return@launch }
+                api.createHeldPrint(machineId, picked.name, picked.text)
+                message = tr("El archivo está en la cola. No arranca solo.")
+                refresh()
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else message = prepareError(error)
+            } catch (_: Exception) { message = tr("No se pudo leer el archivo.") }
         }
     }
 

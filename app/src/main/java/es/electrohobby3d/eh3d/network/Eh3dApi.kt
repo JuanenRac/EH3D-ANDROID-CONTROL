@@ -39,6 +39,7 @@ import es.electrohobby3d.eh3d.model.WorkJob
 import es.electrohobby3d.eh3d.model.WorkMachine
 import es.electrohobby3d.eh3d.model.parsePnpNodes
 import es.electrohobby3d.eh3d.model.parsePolicySwitches
+import es.electrohobby3d.eh3d.model.heldPrintBody
 import es.electrohobby3d.eh3d.model.parseWorkJobs
 import es.electrohobby3d.eh3d.model.parsePreview
 import es.electrohobby3d.eh3d.model.parsePrinters
@@ -267,6 +268,9 @@ open class Eh3dApi(
 
     /** Authorizes the hash of a job that waits (scope `jobs:authorize`): the server records who authorised which hash. Only ever called from the second touch of a button. */
     suspend fun authorizeWorkJob(id: String, hash: String) { call("/work/jobs/${q(id)}/authorize", "POST", JSONObject().put("toolpath_sha256", hash).toString()) }
+
+    /** Creates a print from a file of the phone: the server checks it and keeps it in the queue, held. Nothing is started. */
+    suspend fun createHeldPrint(machine: String, name: String, text: String) { call("/work/jobs", "POST", heldPrintBody(machine, name, text)) }
 
     /** Cancels a job of the queue that waits or is held. */
     suspend fun cancelWorkJob(id: String) { call("/work/jobs/${q(id)}/cancel", "POST", "{}") }

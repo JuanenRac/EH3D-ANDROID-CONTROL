@@ -4,6 +4,8 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -106,6 +108,12 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         // the settings of single objects of a laser job: an operator only; the server only checks the changes
         if (w.plugin == "laser" && model.canOperate) {
             OutlinedButton({ model.openLaserObjects(w.id) }, modifier = Modifier.fillMaxWidth()) { Text(lo("lo_title")) }
+        }
+        // a file of the phone for a 3D printer; not for a machine that starts its queue by itself
+        if (w.plugin == "printer3d" && model.canOperate && !w.autoStart) {
+            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) model.sendPrintFile(w.id, uri) }
+            OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(tr("Enviar un archivo G-code")) }
+            Text(tr("El servidor comprueba el archivo y lo deja en la cola. No arranca solo: hay que empezarlo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         val queue = MachineSafety.activeJobs(model.workJobs, w.id)
         if (queue.isNotEmpty()) {
