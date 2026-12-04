@@ -427,6 +427,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** One order to a Bambu printer, sent once; the screen has asked twice for the ones that heat, pause or stop. */
+    fun bambuOrder(machine: WorkMachine, name: String, body: String) = order("bambu ${machine.id} $name") { api.bambuOrder(machine.id, name, body); message = tr("Orden enviada.") }
+
     /** Releases the latch of a machine of a plugin (an administrator; the screen has asked twice). */
     fun releaseWork(machine: WorkMachine) = act { if (api.releaseWork(machine)) message = tr("Se ha soltado el enclavamiento.") }
 

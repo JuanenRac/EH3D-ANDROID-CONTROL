@@ -283,6 +283,11 @@ open class Eh3dApi(
         return true
     }
 
+    /** One order to a machine of the plugin `bambu` (`light`, `fan`, `temperature` or `print`); the bodies are those of `BambuOrders`. The POST is never sent twice once the server has answered. */
+    suspend fun bambuOrder(machine: String, order: String, body: String) {
+        call("/work/machines/${q(machine)}/bambu/$order", "POST", body)
+    }
+
     /** Releases the latch of an emergency stop or of a fault (an administrator); a plugin that does not latch has no such route and nothing is asked. Returns false when there was nothing to send. */
     suspend fun releaseWork(machine: WorkMachine): Boolean {
         val route = MachineSafety.releaseRoute(machine.plugin) ?: return false
