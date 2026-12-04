@@ -165,3 +165,12 @@ fun parsePolicySwitches(text: String): List<PolicySwitch> {
         .associate { it.str("key") to PolicySwitch(it.str("key"), it.optBoolean("value", false), it.optBoolean("safe", true)) }
     return MachineSafety.SWITCH_KEYS.mapNotNull { found[it] }
 }
+
+/** A file of the phone that can be sent as a print: text, with something in it (a project or a binary file is not). */
+fun isTextProgram(text: String): Boolean = text.isNotBlank() && text.none { it == '\u0000' || it == '\uFFFD' }
+
+/** The body of the job made from a file of the phone: `hold` says that nothing may start it but a person. */
+fun heldPrintBody(machine: String, name: String, text: String): String = JSONObject()
+    .put("machine", machine).put("name", name.take(80)).put("hold", true)
+    .put("request", JSONObject().put("kind", "print").put("text", text))
+    .toString()
