@@ -11,8 +11,8 @@ import org.json.JSONObject
 const val PRINTERS_SCHEMA = "eh3d.printers.status/1"
 
 /** The most printers and alerts that are read, and the longest text kept (in characters). */
-// the list holds up to 64 printers and the machines of the plugins come after them
-const val MAX_PRINTERS = 128
+// the most printers of each origin: of the list and of the machines of the plugins, which come after them
+const val MAX_PRINTERS = 64
 const val MAX_PRINTER_ALERTS = 32
 const val MAX_PRINTER_TEXT = 128
 
@@ -144,7 +144,8 @@ fun parsePrinters(text: String): List<Printer>? {
     val root = try { JSONObject(text) } catch (_: JSONException) { return null }
     if (root.opt("schema") != PRINTERS_SCHEMA) return null
     val list = root.optJSONArray("printers") ?: return null
-    return list.objects(MAX_PRINTERS).mapNotNull { printer(it) }.distinctBy { it.key }
+    val entries = list.objects(2 * MAX_PRINTERS).groupBy { it.opt("origin") == "machine" }.values.flatMap { it.take(MAX_PRINTERS) }
+    return entries.mapNotNull { printer(it) }.distinctBy { it.key }
 }
 
 // ---- how it is written: what is unknown is said as unknown, never as zero
