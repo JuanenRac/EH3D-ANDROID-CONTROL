@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Build with Android API 37.1:** the app is compiled against API 37.1, which the new Compose libraries ask for; the target stays at 37. Android Gradle plugin 9.5.3, Gradle 9.9.3, Compose BOM 2026.11.01 and fragment 1.9.1.
+
 - **The printers of the home page include the machines of the server (simulator only):** with the new switch `printers_machines_view` of the server (off by default, on the security page), a machine of the `bambu` plugin appears marked as a machine of the server, read only, apart from a printer of the list with the same id.
 
 - **Send a G-code file from the phone to a 3D printer:** the file chosen on the phone makes a job that the server checks first and keeps in the queue, held; only a person starts it. A file that is not text is not sent, and a machine that starts its queue by itself does not offer it.
