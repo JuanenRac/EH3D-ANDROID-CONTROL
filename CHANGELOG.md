@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.5] - Program files from a phone for CNC and laser machines, held until a person releases them, and one list of printers
+
 - **Build with Android API 37.1:** the app is compiled against API 37.1, which the new Compose libraries ask for; the target stays at 37. Android Gradle plugin 9.5.3, Gradle 9.9.3, Compose BOM 2026.11.01 and fragment 1.9.1.
 - **Send a program file from the phone to a CNC or laser machine (not tried on a phone or a machine):** offered only while the server has its switch on (off by default). The job stays held and the app offers no way to authorize or start it; only holding back by cancelling it. The two switches are in the page of settings, and the three new refusals have their sentence in the eight languages (translations not reviewed by a native speaker). 3 new tests.
 
