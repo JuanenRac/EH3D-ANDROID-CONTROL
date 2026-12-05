@@ -25,6 +25,8 @@ data class TempLimits(val hotendC: Double, val bedC: Double, val chamberC: Doubl
 data class WorkJob(
     val id: String, val machine: String, val plugin: String, val name: String, val owner: String, val state: String, val percent: Int, val position: Int,
     val toolpathSha256: String = "", val authorizedHash: String = "", val authorizedBy: String = "",
+    /** Made from a program file of a phone: no phone may authorize or start it. */
+    val fromPhone: Boolean = false,
 )
 
 /** Where the authorization of a job stands: nobody authorised it, a person authorised the hash it has now, or the hash that was authorised is not the one it has now. */
@@ -39,6 +41,9 @@ object MachineSafety {
 
     /** The plugins that latch and the route (under `/work/machines/{id}/`) that releases the latch. */
     private val RELEASE_ROUTES: Map<String, String> = mapOf("cnc" to "release", "printer3d" to "release", "laser" to "laser/release")
+
+    /** The plugins that take a program file from a phone besides the 3D printers. */
+    private val PHONE_FILE_PLUGINS: Set<String> = setOf("cnc", "laser")
 
     /** The plugins whose queued job waits for a person to start it, and says so on the screen. */
     private val MANUAL_START: Set<String> = setOf("printer3d")
@@ -115,8 +120,11 @@ object MachineSafety {
         return jobs.filter { it.machine == machineId && it.state in rank }.sortedWith(compareBy<WorkJob>({ rank.getValue(it.state) }, { it.position }))
     }
 
-    /** Whether a person may start this job from the phone: an operator, and only a job that waits in the queue. */
-    fun canStartJob(operator: Boolean, job: WorkJob): Boolean = operator && job.state == "queued"
+    /** Whether a person may start this job from the phone: an operator, only a job that waits in the queue, and never one that came from a phone. */
+    fun canStartJob(operator: Boolean, job: WorkJob): Boolean = operator && job.state == "queued" && !job.fromPhone
+
+    /** Whether a program file of the phone is offered for this machine: an operator, a CNC or laser machine the server says takes one, and whose queue does not start by itself. */
+    fun canSendFile(operator: Boolean, machine: WorkMachine): Boolean = operator && machine.phoneFile && !machine.autoStart && machine.plugin in PHONE_FILE_PLUGINS
 
     /** Where the authorization of the job stands (the server decides in the end; this only tells the badge). */
     fun authOf(job: WorkJob): JobAuth = when {
@@ -129,7 +137,7 @@ object MachineSafety {
     fun shortHash(hash: String): String = if (hash.isEmpty()) "-" else hash.take(12)
 
     /** Whether the button to authorize is offered: an operator, a job that waits, that has a hash and whose present hash is not authorized yet. The scope `jobs:authorize` is the server's to check. */
-    fun canAuthorize(operator: Boolean, job: WorkJob): Boolean = operator && job.state == "queued" && job.toolpathSha256.isNotEmpty() && authOf(job) != JobAuth.Authorized
+    fun canAuthorize(operator: Boolean, job: WorkJob): Boolean = operator && job.state == "queued" && !job.fromPhone && job.toolpathSha256.isNotEmpty() && authOf(job) != JobAuth.Authorized
 
     /** The refusals that say the hash the person saw is not the one the server has (or that none was authorised): the job is read again and shown with its present hash. */
     fun needsReview(code: String): Boolean = code == "stale_authorization" || code == "authorization_required"
@@ -154,6 +162,7 @@ fun parseWorkJobs(text: String): List<WorkJob> {
             WorkJob(
                 it.str("id"), it.str("machine"), it.str("plugin"), it.str("name"), it.str("owner"), it.str("state", "queued"), it.optInt("percent", 0), it.optInt("position", 0),
                 it.str("toolpath_sha256"), authorization?.str("toolpath_sha256").orEmpty(), authorization?.str("by").orEmpty(),
+                it.optBoolean("from_phone", false),
             )
         }
 }
@@ -168,6 +177,9 @@ fun parsePolicySwitches(text: String): List<PolicySwitch> {
 
 /** A file of the phone that can be sent as a print: text, with something in it (a project or a binary file is not). */
 fun isTextProgram(text: String): Boolean = text.isNotBlank() && text.none { it == '\u0000' || it == '\uFFFD' }
+
+/** The body of a program file for a CNC or laser machine: a name and a text, nothing else. The server keeps the job held. */
+fun phoneFileBody(name: String, text: String): String = JSONObject().put("name", name.take(80)).put("text", text).toString()
 
 /** The body of the job made from a file of the phone: `hold` says that nothing may start it but a person. */
 fun heldPrintBody(machine: String, name: String, text: String): String = JSONObject()

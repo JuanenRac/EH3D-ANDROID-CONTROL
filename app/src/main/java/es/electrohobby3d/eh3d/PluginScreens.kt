@@ -115,6 +115,12 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
             OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(tr("Enviar un archivo G-code")) }
             Text(tr("El servidor comprueba el archivo y lo deja en la cola. No arranca solo: hay que empezarlo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
+        // a program file for a CNC or laser machine, only while the server offers it: it stays held and no phone starts it
+        if (MachineSafety.canSendFile(model.canOperate, w)) {
+            val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) model.sendMachineFile(w.id, uri) }
+            OutlinedButton({ filePicker.launch(arrayOf("*/*")) }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(tr("Enviar un archivo G-code")) }
+            Text(tr("El servidor comprueba el archivo y lo deja retenido. Desde el móvil no se puede iniciar."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        }
         val queue = MachineSafety.activeJobs(model.workJobs, w.id)
         if (queue.isNotEmpty()) {
             Title(tr("Trabajos en la cola"))
@@ -124,6 +130,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
                     Column(Modifier.weight(1f)) {
                         Text(job.name.ifBlank { job.id }, color = Forge.Text)
                         Text(workJobWord(job), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                        if (job.fromPhone) Text(tr("Enviado desde un móvil: solo se inicia en Studio o en el panel de la máquina."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                         if (job.toolpathSha256.isNotEmpty()) {
                             Text(trf("Código del trabajo: %s", MachineSafety.shortHash(job.toolpathSha256)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                             AuthBadge(MachineSafety.authOf(job))

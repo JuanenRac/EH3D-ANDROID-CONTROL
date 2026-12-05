@@ -877,6 +877,21 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** A program file of the phone for a CNC or laser machine: the server checks it and keeps it held. Nothing here or on any phone starts it. */
+    fun sendMachineFile(machineId: String, uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                val picked = read(uri)
+                if (!isTextProgram(picked.text)) { message = tr("El archivo no es un programa de texto (G-code)."); return@launch }
+                api.sendPhoneFile(machineId, picked.name, picked.text)
+                message = tr("El archivo está retenido en la cola. Solo se puede iniciar en Studio o en el panel de la máquina.")
+                refresh()
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else message = prepareError(error)
+            } catch (_: Exception) { message = tr("No se pudo leer el archivo.") }
+        }
+    }
+
     /** The G-code program: its text is read and planned from the line [PrepareUi.skip]. */
     fun pickProgram(machineId: String, uri: android.net.Uri) {
         viewModelScope.launch {
