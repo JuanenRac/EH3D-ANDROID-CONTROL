@@ -144,7 +144,13 @@ fun parsePrinters(text: String): List<Printer>? {
     val root = try { JSONObject(text) } catch (_: JSONException) { return null }
     if (root.opt("schema") != PRINTERS_SCHEMA) return null
     val list = root.optJSONArray("printers") ?: return null
-    val entries = list.objects(2 * MAX_PRINTERS).groupBy { it.opt("origin") == "machine" }.values.flatMap { it.take(MAX_PRINTERS) }
+    val taken = HashMap<Boolean, Int>()
+    val entries = list.objects(2 * MAX_PRINTERS).filter {
+        val machine = it.opt("origin") == "machine"
+        val count = (taken[machine] ?: 0) + 1
+        taken[machine] = count
+        count <= MAX_PRINTERS
+    }
     return entries.mapNotNull { printer(it) }.distinctBy { it.key }
 }
 
