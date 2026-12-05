@@ -40,6 +40,7 @@ import es.electrohobby3d.eh3d.model.WorkMachine
 import es.electrohobby3d.eh3d.model.parsePnpNodes
 import es.electrohobby3d.eh3d.model.parsePolicySwitches
 import es.electrohobby3d.eh3d.model.heldPrintBody
+import es.electrohobby3d.eh3d.model.phoneFileBody
 import es.electrohobby3d.eh3d.model.parseWorkJobs
 import es.electrohobby3d.eh3d.model.parsePreview
 import es.electrohobby3d.eh3d.model.parsePrinters
@@ -271,6 +272,9 @@ open class Eh3dApi(
 
     /** Creates a print from a file of the phone: the server checks it and keeps it in the queue, held. Nothing is started. */
     suspend fun createHeldPrint(machine: String, name: String, text: String) { call("/work/jobs", "POST", heldPrintBody(machine, name, text)) }
+
+    /** Sends a program file to a CNC or laser machine: the server checks it and keeps it held. Nothing is started, and no phone can start it. */
+    suspend fun sendPhoneFile(machine: String, name: String, text: String) { call("/work/machines/${q(machine)}/phone-file", "POST", phoneFileBody(name, text)) }
 
     /** Cancels a job of the queue that waits or is held. */
     suspend fun cancelWorkJob(id: String) { call("/work/jobs/${q(id)}/cancel", "POST", "{}") }
