@@ -106,7 +106,7 @@ fun LazyListScope.printerItems(listing: PrinterListing) {
             if (listing.view == PrinterView.Listed && listing.printers.isEmpty()) Text(tr("No hay ninguna impresora registrada en el servidor."), color = Forge.Dim)
         }
     }
-    items(listing.printers, key = { "printer-" + it.id }) { PrinterCard(it) }
+    items(listing.printers, key = { "printer-" + it.key }) { PrinterCard(it) }
 }
 
 @Composable
@@ -122,6 +122,7 @@ fun PrinterCard(p: Printer) {
             Pill(printerHealthWord(p.health), color)
         }
         if (p.simulated) Pill(tr("SOLO SIMULADOR"), Forge.Orange) else Pill(tr("Sin validar en hardware"), Forge.Dim)
+        if (p.origin == "machine") Pill(tr("Máquina del servidor"), Forge.Dim)
         val age = p.ageS
         if (p.health == "stale" && age != null) Text(trf("dicho hace %d s", age), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
         Text(trf("Estado: %s", printerStateWord(p.state)), color = Forge.Text)

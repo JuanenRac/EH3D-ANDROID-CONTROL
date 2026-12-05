@@ -11,7 +11,8 @@ import org.json.JSONObject
 const val PRINTERS_SCHEMA = "eh3d.printers.status/1"
 
 /** The most printers and alerts that are read, and the longest text kept (in characters). */
-const val MAX_PRINTERS = 64
+// the list holds up to 64 printers and the machines of the plugins come after them
+const val MAX_PRINTERS = 128
 const val MAX_PRINTER_ALERTS = 32
 const val MAX_PRINTER_TEXT = 128
 
@@ -40,7 +41,12 @@ data class Printer(
     val state: String?, val temperatures: List<PrinterTemperature>, val progressPct: Double?,
     val remainingS: Long?, val remainingEstimated: Boolean, val layer: Long?, val layers: Long?, val jobName: String,
     val alerts: List<PrinterAlert>?, val ageS: Long?, val simulated: Boolean,
-)
+    /** `machine` for a machine of a plugin that the server shows in the list; `list` otherwise. */
+    val origin: String = "list",
+) {
+    /** What tells one printer from another: the same id may be in the list and in the machines. */
+    val key: String get() = "$origin:$id"
+}
 
 /** What the page shows of the printers: nothing, the list, or that the answer cannot be read. */
 enum class PrinterView { Hidden, Listed, Unreadable }
@@ -129,6 +135,7 @@ private fun printer(p: JSONObject): Printer? {
         alerts = s?.optJSONArray("alerts")?.let { alerts(it) },
         ageS = p.count("age_s", 0, MAX_AGE_S),
         simulated = p.yes("simulator_only"),
+        origin = if (p.opt("origin") == "machine") "machine" else "list",
     )
 }
 
@@ -137,7 +144,7 @@ fun parsePrinters(text: String): List<Printer>? {
     val root = try { JSONObject(text) } catch (_: JSONException) { return null }
     if (root.opt("schema") != PRINTERS_SCHEMA) return null
     val list = root.optJSONArray("printers") ?: return null
-    return list.objects(MAX_PRINTERS).mapNotNull { printer(it) }.distinctBy { it.id }
+    return list.objects(MAX_PRINTERS).mapNotNull { printer(it) }.distinctBy { it.key }
 }
 
 // ---- how it is written: what is unknown is said as unknown, never as zero
