@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copy of the settings contract is the server's current one:** the settings page knows the new switch of the server that lets only a registered station start a machine, and that a program token now lasts 90 days by default.
 - **Touches through the overlay of another app are dropped (safety, not tried on a phone):** while another app draws over this one, a touch on Resume, Confirm or an order to a Bambu printer is ignored, and from Android 12 the overlays of other apps are hidden while the app is in front; the stop buttons always work. A switch in Settings turns it off for a harmless overlay (on by default).
 - **Resume, Confirm and the Bambu orders ask for the phone's own lock (safety, not tried on a phone):** the PIN, pattern or password of the phone (no fingerprint or face) is asked before the order goes; a cancelled lock sends nothing, a phone with no lock asks nothing, and the stop of a print is never held back. A switch in Settings turns it off (on by default).
 - **The key of a secure server is pinned (security, not tried on a phone):** the first time, the app keeps the key of the issuer of the server's certificate (or of the server's own key when it stands alone) and refuses a later certificate that does not match, as the iPhone app does; an authority of the installation is accepted only once its key is paired. Certificates a person installed on the phone are no longer trusted, and GitHub is reached over HTTPS only.
