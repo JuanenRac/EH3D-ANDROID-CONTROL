@@ -97,7 +97,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         if (w.heaters.isNotEmpty()) Text(trf("Temperaturas (°C): %s", w.heaters.joinToString(" · ") { MachineSafety.heaterText(it) }), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         MachineSafety.facts(w).forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
         if (MachineSafety.canStop(model.canOperate, w)) {
-            Button({ model.emergencyStopWork(w) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARADA DE EMERGENCIA")) }
+            Button({ model.emergencyStopWork(w) }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARADA DE EMERGENCIA")) }
         }
         if (MachineSafety.canRelease(model.canAdmin, w)) {
             OutlinedButton({ pending = Pending(Ask.Release) }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(tr("Soltar el enclavamiento")) }

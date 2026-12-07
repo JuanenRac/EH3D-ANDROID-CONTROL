@@ -45,6 +45,7 @@ import es.electrohobby3d.eh3d.model.Pause
 import es.electrohobby3d.eh3d.model.formatDuration
 import es.electrohobby3d.eh3d.model.laserStatusPhrase
 import es.electrohobby3d.eh3d.model.rpmQualityPhrase
+import es.electrohobby3d.eh3d.ObscuredTouchPolicy.stopTouchZone
 
 /** The words of a state of a job. */
 fun jobStateText(state: String): String = when (state) {
@@ -102,6 +103,7 @@ fun JobViewer(job: Job, itemsDone: Int, itemsTotal: Int, live: Boolean) {
 
 @Composable
 fun MachinePage(model: Eh3dViewModel, id: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val machine = model.fleet.machine(id)
     var askStop by remember { mutableStateOf(false) }
     if (machine == null) {
@@ -123,7 +125,7 @@ fun MachinePage(model: Eh3dViewModel, id: String) {
         }
         // the stop: always at hand while the machine works; one tap asks, the second stops
         if (active != null && JobStates.active(active.state)) item {
-            Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().height(64.dp), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) {
+            Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().height(64.dp).stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) {
                 Text(tr("PARADA DE EMERGENCIA"), style = MaterialTheme.typography.titleMedium)
             }
             if (!model.canOperate) Text(tr("Su usuario solo puede ver: no puede hacer esto."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
@@ -134,8 +136,8 @@ fun MachinePage(model: Eh3dViewModel, id: String) {
                     Card(accent = Forge.Orange) {
                         Title(tr("La máquina espera"))
                         Text(pauseText(p, active.kind), color = Forge.Text)
-                        if (answersWithResume(active.kind, p)) Button({ model.resume(active.id, p.question) }, enabled = model.canOrder) { Text(tr("Reanudar")) }
-                        else Button({ model.confirm(active.id, p.question) }, enabled = model.canOrder) { Text(tr("Confirmar")) }
+                        if (answersWithResume(active.kind, p)) Button({ context.withPhoneLock(model) { model.resume(active.id, p.question) } }, enabled = model.canOrder) { Text(tr("Reanudar")) }
+                        else Button({ context.withPhoneLock(model) { model.confirm(active.id, p.question) } }, enabled = model.canOrder) { Text(tr("Confirmar")) }
                     }
                 }
             }
@@ -261,6 +263,7 @@ fun JobsPage(model: Eh3dViewModel) {
 
 @Composable
 fun JobPage(model: Eh3dViewModel, id: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val job = model.job?.takeIf { it.summary.id == id }
     var askStop by remember { mutableStateOf(false) }
     var askStart by remember { mutableStateOf(false) }
@@ -297,10 +300,10 @@ fun JobPage(model: Eh3dViewModel, id: String) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (s.state == "ready") Button({ askStart = true }, enabled = model.canOrder) { Text(tr("Empezar")) }
-                    if (JobStates.active(s.state)) Button({ askStop = true }, enabled = model.canOperate, colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR")) }
+                    if (JobStates.active(s.state)) Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR")) }
                     if (s.state == "running") OutlinedButton({ model.pause(s.id) }, enabled = model.canOperate) { Text(tr("Pausar")) }
-                    if (s.state == "waiting_operator" && answersWithResume(s.kind, s.pause)) Button({ model.resume(s.id, s.pause?.question) }, enabled = model.canOrder) { Text(tr("Reanudar")) }
-                    else if (s.state == "waiting_operator") Button({ model.confirm(s.id, s.pause?.question) }, enabled = model.canOrder) { Text(tr("Confirmar")) }
+                    if (s.state == "waiting_operator" && answersWithResume(s.kind, s.pause)) Button({ context.withPhoneLock(model) { model.resume(s.id, s.pause?.question) } }, enabled = model.canOrder) { Text(tr("Reanudar")) }
+                    else if (s.state == "waiting_operator") Button({ context.withPhoneLock(model) { model.confirm(s.id, s.pause?.question) } }, enabled = model.canOrder) { Text(tr("Confirmar")) }
                     if (JobStates.canGoOn(s.state)) OutlinedButton({ model.goOn(s) }, enabled = model.canOrder) { Text(tr("Seguir desde donde se detuvo")) }
                     if (!JobStates.active(s.state)) OutlinedButton({ askDelete = true }, enabled = model.canOperate) { Text(tr("Borrar")) }
                 }

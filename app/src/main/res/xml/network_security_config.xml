@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- EH3D-ANDROID-CONTROL - what the app trusts on the network.
-     Plain HTTP stays allowed because an installation on the home network often has no certificate: the app itself (ServerEndpoint) only lets it go to a private IPv4 address
-     typed as a literal. HTTPS is checked against the system's authorities and against the ones the person installed on this phone: the local authority that the TLS of the server
-     (a reverse proxy) makes is installed that way, and without it that setup could not be used from the app. -->
+     Plain HTTP stays allowed by this file only because an installation on the home network often has no certificate and a configuration cannot name a range of addresses: the app itself
+     (ServerEndpoint) lets plain HTTP go only to a private IPv4 address typed as a literal. HTTPS is checked against the system's authorities only, never against certificates a person installed
+     on the phone; the key of the server is pinned on first use, and the authority of an installation is accepted only once its key is paired (network/CertificatePins.kt).
+     GitHub, where the updates of the app come from, is reached over HTTPS only. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">github.com</domain>
+        <domain includeSubdomains="false">api.github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

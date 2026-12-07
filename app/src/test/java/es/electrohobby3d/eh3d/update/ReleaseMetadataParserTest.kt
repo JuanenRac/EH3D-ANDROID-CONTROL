@@ -45,10 +45,10 @@ class ReleaseMetadataParserTest {
         assertEquals(null, ReleaseMetadataParser.parseDigest(""))
     }
 
-    @Test fun `a published digest must match the downloaded bytes and a missing one cannot be checked`() {
+    @Test fun `a published digest must match the downloaded bytes and a missing one is refused`() {
         assertTrue(ReleaseMetadataParser.digestMatches(hex, hex))
         assertTrue(!ReleaseMetadataParser.digestMatches(hex, "c".repeat(64)))
-        assertTrue(ReleaseMetadataParser.digestMatches(null, hex))
+        assertTrue(!ReleaseMetadataParser.digestMatches(null, hex))
     }
 
     @Test fun `the update carries the digest of the asset`() {

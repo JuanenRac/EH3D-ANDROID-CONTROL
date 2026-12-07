@@ -58,6 +58,16 @@ import java.net.URLEncoder
 
 /** The application this app says it logs in for (`POST /auth/login`): the server keeps it with the login and in the audit. */
 const val LOGIN_APP = "android"
+/** The longest answer of the server that is read: a server or a proxy on the network that sends more cannot fill the memory of the phone (the answer ends as `download_too_big`). */
+const val API_MAX_BYTES = 16 * 1024 * 1024
+
+/** The text of an answer, read up to [API_MAX_BYTES]; a longer one is an error, never kept. */
+internal fun readAnswer(stream: java.io.InputStream?, status: Int): String {
+    if (stream == null) return ""
+    val bytes = try { stream.use { readCapped(it, API_MAX_BYTES) } } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
+        ?: throw ApiException(status, "download_too_big", "the answer is longer than $API_MAX_BYTES bytes")
+    return bytes.toString(Charsets.UTF_8)
+}
 
 /**
  * The server refused, or could not be reached: [status] is the HTTP status (0 when there was no answer) and [code] the `error` code of the server, if it sent one.
@@ -141,11 +151,12 @@ open class Eh3dApi(
         val connection = try { URL(origin.trimEnd('/') + "/api/v1" + path).openConnection() as HttpURLConnection } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
         try {
             configure(connection, method, body)
+            ServerTrust.prepare(connection, connection.url.host)
             try { connection.connect() } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
             if (body != null) try { connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
             val status = try { connection.responseCode } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val text = readAnswer(stream, status)
             if (status !in 200..299) {
                 val (code, detail) = describeError(status, text)
                 // the server refused the login: the token is forgotten here, and nothing else asks with it (the person signs in again)
@@ -166,12 +177,13 @@ open class Eh3dApi(
         val connection = try { URL(origin.trimEnd('/') + "/api/v1" + LIGHT_PATH).openConnection() as HttpURLConnection } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
         try {
             configure(connection, "GET", null)
+            ServerTrust.prepare(connection, connection.url.host)
             if (etag != null) connection.setRequestProperty("If-None-Match", etag)
             try { connection.connect() } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
             val status = try { connection.responseCode } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
             if (status == 304) return@withContext LightReply.NotModified
             if (status !in 200..299) {
-                val text = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val text = readAnswer(connection.errorStream, status)
                 val (code, detail) = describeError(status, text)
                 if (status == 401 && token.isNotEmpty()) forgetToken()
                 throw ApiException(status, code, detail.ifBlank { code })

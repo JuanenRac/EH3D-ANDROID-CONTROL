@@ -1,8 +1,7 @@
 package es.electrohobby3d.eh3d.update
 
+import es.electrohobby3d.eh3d.update.SignerCheck.Verdict
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SignerCheckTest {
@@ -11,20 +10,26 @@ class SignerCheckTest {
         assertEquals(64, SignerCheck.digest(ByteArray(0)).length)
     }
 
-    @Test fun anotherKeyIsAMismatch() {
-        assertTrue(SignerCheck.mismatch(setOf("aa"), setOf("bb")))
-        assertTrue(SignerCheck.mismatch(setOf("aa", "cc"), setOf("bb")))
+    @Test fun anotherKeyIsRefused() {
+        assertEquals(Verdict.Other, SignerCheck.verdict(setOf("aa"), setOf("bb")))
+        assertEquals(Verdict.Other, SignerCheck.verdict(setOf("aa", "cc"), setOf("bb")))
     }
 
-    @Test fun theSameKeyOrARotatedLineageIsNot() {
-        assertFalse(SignerCheck.mismatch(setOf("aa"), setOf("aa")))
-        assertFalse(SignerCheck.mismatch(setOf("aa"), setOf("aa", "bb")))   // the new package was rotated from the key installed
-        assertFalse(SignerCheck.mismatch(setOf("aa", "bb"), setOf("bb")))   // the installed one was rotated to the key of the package
+    @Test fun theSameKeyOrARotatedLineageIsAccepted() {
+        assertEquals(Verdict.Same, SignerCheck.verdict(setOf("aa"), setOf("aa")))
+        assertEquals(Verdict.Same, SignerCheck.verdict(setOf("aa"), setOf("aa", "bb")))   // the new package was rotated from the key installed
+        assertEquals(Verdict.Same, SignerCheck.verdict(setOf("aa", "bb"), setOf("bb")))   // the installed one was rotated to the key of the package
     }
 
-    @Test fun whatCannotBeReadIsLeftToAndroid() {
-        assertFalse(SignerCheck.mismatch(emptySet(), setOf("bb")))
-        assertFalse(SignerCheck.mismatch(setOf("aa"), emptySet()))
-        assertFalse(SignerCheck.mismatch(emptySet(), emptySet()))
+    @Test fun whatCannotBeReadIsRefusedToo() {
+        assertEquals(Verdict.Unknown, SignerCheck.verdict(emptySet(), setOf("bb")))
+        assertEquals(Verdict.Unknown, SignerCheck.verdict(setOf("aa"), emptySet()))
+        assertEquals(Verdict.Unknown, SignerCheck.verdict(emptySet(), emptySet()))
+    }
+
+    @Test fun theCertificateOfTheReleasesNamedByTheBuildMustBeThere() {
+        assertEquals(Verdict.Same, SignerCheck.verdict(setOf("aa"), setOf("aa"), pinned = "AA"))
+        assertEquals(Verdict.Other, SignerCheck.verdict(setOf("aa"), setOf("aa"), pinned = "cc"))
+        assertEquals(Verdict.Same, SignerCheck.verdict(setOf("aa"), setOf("aa"), pinned = " "))
     }
 }

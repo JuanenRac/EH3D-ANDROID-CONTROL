@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Required only to hand a verified update APK (downloaded from this project's own GitHub Releases) to Android's system package installer. The app never installs a package silently. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- From Android 12: hides the overlays of other apps while this one is in front, so a covered button cannot be pressed through them (switch in Settings, on by default). -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <application
         android:name=".Eh3dApp"
         android:allowBackup="false"

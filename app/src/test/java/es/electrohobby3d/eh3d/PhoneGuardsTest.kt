@@ -1,0 +1,124 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/PhoneGuardsTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+package es.electrohobby3d.eh3d
+
+import androidx.core.app.NotificationCompat
+import es.electrohobby3d.eh3d.network.API_MAX_BYTES
+import es.electrohobby3d.eh3d.network.ApiException
+import es.electrohobby3d.eh3d.network.PinDecision
+import es.electrohobby3d.eh3d.network.PinStore
+import es.electrohobby3d.eh3d.network.readAnswer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.ByteArrayInputStream
+
+/** The guards of the phone: the cap on the answers of the server, the pins of a secure server, the touches through an overlay, the phone's lock and what a notice shows on the locked screen. */
+class PhoneGuardsTest {
+    private val pinA = "A".repeat(43) + "="
+    private val pinB = "B".repeat(43) + "="
+    private val pinC = "C".repeat(43) + "="
+
+    private fun store(): Pair<PinStore, MutableMap<String, String>> {
+        val map = mutableMapOf<String, String>()
+        return PinStore({ map[it] }, { k, v -> map[k] = v }, { map.remove(it) }) to map
+    }
+
+    @Test fun anAnswerUpToTheCapIsReadAndALongerOneIsRefused() {
+        assertEquals("", readAnswer(null, 200))
+        assertEquals("{}", readAnswer(ByteArrayInputStream("{}".toByteArray()), 200))
+        assertEquals(API_MAX_BYTES, readAnswer(ByteArrayInputStream(ByteArray(API_MAX_BYTES) { 'a'.code.toByte() }), 200).length)
+        try {
+            readAnswer(ByteArrayInputStream(ByteArray(API_MAX_BYTES + 1)), 200)
+            fail("a longer answer must be refused")
+        } catch (error: ApiException) {
+            assertEquals("download_too_big", error.code)
+            assertEquals(200, error.status)
+        }
+    }
+
+    @Test fun aPinIsWellFormedOnlyAsTheBase64OfASha256() {
+        assertTrue(PinStore.isWellFormed(pinA))
+        assertFalse(PinStore.isWellFormed("abc="))
+        assertFalse(PinStore.isWellFormed("A".repeat(44)))
+        assertFalse(PinStore.isWellFormed("Á".repeat(43) + "="))
+    }
+
+    @Test fun aServerKeepsAtMostFourPinsTheNewestLast() {
+        val (pins, _) = store()
+        for (p in listOf(pinA, pinB, pinC, "D".repeat(43) + "=", "E".repeat(43) + "=")) pins.add(p, "Host")
+        assertEquals(listOf(pinB, pinC, "D".repeat(43) + "=", "E".repeat(43) + "="), pins.pins("host"))
+        pins.add(pinB, "host")
+        assertEquals(pinB, pins.pins("host").last())
+        pins.add("bad", "host")
+        assertEquals(4, pins.pins("host").size)
+        pins.clear("HOST")
+        assertTrue(pins.pins("host").isEmpty())
+    }
+
+    @Test fun theFirstTimeAPublicChainPinsTheIssuerOfTheLeafAndALoneServerItsOwnKey() {
+        val (pins, _) = store()
+        assertEquals(PinDecision.FirstUse(pinB), pins.decide("h", listOf(pinA, pinB, pinC), systemTrusts = true))
+        assertEquals(PinDecision.FirstUse(pinA), pins.decide("h", listOf(pinA), systemTrusts = true))
+    }
+
+    @Test fun aPrivateAuthorityNobodyPairedIsRefused() {
+        val (pins, _) = store()
+        assertEquals(PinDecision.UnknownAuthority(pinB), pins.decide("h", listOf(pinA, pinB), systemTrusts = false))
+        assertEquals(PinDecision.UnknownAuthority(pinA), pins.decide("h", listOf(pinA), systemTrusts = false))
+        assertEquals(PinDecision.Mismatch, pins.decide("h", emptyList(), systemTrusts = true))
+    }
+
+    @Test fun aKeptPinMustBeInTheChainAndProvedWhenTheSystemDoesNotTrustIt() {
+        val (pins, _) = store()
+        pins.add(pinA, "h")
+        assertEquals(PinDecision.Trusted, pins.decide("h", listOf(pinB, pinA), systemTrusts = true))
+        assertEquals(PinDecision.Mismatch, pins.decide("h", listOf(pinB, pinC), systemTrusts = true))
+        assertEquals(PinDecision.Mismatch, pins.decide("h", listOf(pinB, pinA), systemTrusts = false, verifiedPins = emptyList()))
+        assertEquals(PinDecision.Trusted, pins.decide("h", listOf(pinB, pinA), systemTrusts = false, verifiedPins = listOf(pinA)))
+    }
+
+    @Test fun theQrCodeOfStudioCarriesAPinAndOptionallyAHost() {
+        assertEquals(null to pinA, PinStore.parseQr("eh3d-pin:$pinA"))
+        assertEquals("10.20.30.40:18200" to pinA, PinStore.parseQr(" eh3d-pin:10.20.30.40:18200:$pinA "))
+        assertNull(PinStore.parseQr("pin:$pinA"))
+        assertNull(PinStore.parseQr("eh3d-pin::$pinA"))
+        assertNull(PinStore.parseQr("eh3d-pin:host:bad"))
+    }
+
+    @Test fun aTouchThroughAnOverlayIsDroppedExceptOnAStop() {
+        assertTrue(ObscuredTouchPolicy.ENABLED_BY_DEFAULT)
+        assertTrue(ObscuredTouchPolicy.drops(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED, enabled = true))
+        assertTrue(ObscuredTouchPolicy.drops(0x2, enabled = true))
+        assertFalse(ObscuredTouchPolicy.drops(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED, enabled = false))
+        assertFalse(ObscuredTouchPolicy.drops(0, enabled = true))
+        val key = Any()
+        ObscuredTouchPolicy.setStopZone(key, ObscuredTouchPolicy.Zone(10f, 10f, 100f, 60f))
+        try {
+            assertFalse(ObscuredTouchPolicy.dropsOutsideStop(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED, true, 50f, 30f))
+            assertTrue(ObscuredTouchPolicy.dropsOutsideStop(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED, true, 500f, 300f))
+        } finally {
+            ObscuredTouchPolicy.clearStopZone(key)
+        }
+        assertTrue(ObscuredTouchPolicy.dropsOutsideStop(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED, true, 50f, 30f))
+    }
+
+    @Test fun thePhonesLockIsAskedByDefaultOnlyWhenThePhoneHasOne() {
+        assertTrue(PhoneLock.ASK_BY_DEFAULT)
+        assertTrue(PhoneLock.needed(enabled = true, deviceSecure = true))
+        assertFalse(PhoneLock.needed(enabled = true, deviceSecure = false))
+        assertFalse(PhoneLock.needed(enabled = false, deviceSecure = true))
+    }
+
+    @Test fun theNoticesShowOnTheLockedScreenByDefaultAndCanBeHidden() {
+        assertTrue(Notifier.LOCK_SCREEN_BY_DEFAULT)
+        assertEquals(NotificationCompat.VISIBILITY_PUBLIC, Notifier.lockScreenVisibility(true))
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, Notifier.lockScreenVisibility(false))
+    }
+}

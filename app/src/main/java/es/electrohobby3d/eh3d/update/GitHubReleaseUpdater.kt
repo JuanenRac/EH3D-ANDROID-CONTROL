@@ -58,7 +58,10 @@ class GitHubReleaseUpdater(private val context: Context) {
                         ),
                     )
                 }
-                val payload = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                // a release feed is a few kilobytes: more than this is not GitHub's answer and is never read into memory
+                val bytes = connection.inputStream.use { es.electrohobby3d.eh3d.model.readCapped(it, MAX_FEED_BYTES) }
+                    ?: return@withContext UpdateCheckResult.Failed(tr("Los datos del lanzamiento son demasiado grandes."))
+                val payload = String(bytes, StandardCharsets.UTF_8)
                 ReleaseMetadataParser.parseLatestStable(payload, BuildConfig.VERSION_NAME)
             } finally {
                 connection.disconnect()
@@ -73,6 +76,8 @@ class GitHubReleaseUpdater(private val context: Context) {
     suspend fun download(update: AvailableUpdate, onProgress: (Int?) -> Unit): UpdateDownloadResult =
         withContext(Dispatchers.IO) {
             try {
+                // a release that publishes no SHA-256 of its APK cannot be checked: nothing is downloaded
+                if (update.sha256 == null) return@withContext UpdateDownloadResult.Failed(tr("El lanzamiento no publica la huella SHA-256 del APK: no se puede comprobar y no se instala."))
                 // GitHub's own `browser_download_url` for a release asset is a
                 // stable github.com link that 302-redirects to a short-lived,
                 // signed objects.githubusercontent.com URL - a different host,
@@ -86,6 +91,7 @@ class GitHubReleaseUpdater(private val context: Context) {
                         return@withContext UpdateDownloadResult.Failed(trf("La descarga del APK devolvió el código HTTP %s.", connection.responseCode))
                     }
                     val expectedLength = connection.contentLengthLong
+                    if (expectedLength > MAX_APK_BYTES) return@withContext UpdateDownloadResult.Failed(tr("La descarga del APK supera el tamaño máximo permitido."))
                     val updateDirectory = File(context.cacheDir, UPDATE_DIRECTORY).apply { mkdirs() }
                     val partial = File(updateDirectory, "${APK_FILE_NAME}.part")
                     val apk = File(updateDirectory, APK_FILE_NAME)
@@ -102,12 +108,17 @@ class GitHubReleaseUpdater(private val context: Context) {
                                 output.write(buffer, 0, bytesRead)
                                 sha.update(buffer, 0, bytesRead)
                                 downloaded += bytesRead
+                                if (downloaded > MAX_APK_BYTES) break
                                 onProgress(
                                     if (expectedLength > 0) ((downloaded * 100) / expectedLength).toInt() else null,
                                 )
                             }
                             output.flush()
                         }
+                    }
+                    if (downloaded > MAX_APK_BYTES) {
+                        partial.delete()
+                        return@withContext UpdateDownloadResult.Failed(tr("La descarga del APK supera el tamaño máximo permitido."))
                     }
                     if (expectedLength >= 0 && downloaded != expectedLength) {
                         partial.delete()
@@ -136,9 +147,16 @@ class GitHubReleaseUpdater(private val context: Context) {
                         apk.delete()
                         return@withContext UpdateDownloadResult.Failed(tr("El APK descargado no es más nuevo que la aplicación instalada."))
                     }
-                    if (signedByAnotherKey(packageInfo)) {
-                        apk.delete()
-                        return@withContext UpdateDownloadResult.Failed(tr("El APK descargado no está firmado con la misma clave que la aplicación instalada: Android no lo instalaría."))
+                    when (signer(packageInfo)) {
+                        SignerCheck.Verdict.Same -> Unit
+                        SignerCheck.Verdict.Other -> {
+                            apk.delete()
+                            return@withContext UpdateDownloadResult.Failed(tr("El APK descargado no está firmado con la misma clave que la aplicación instalada: Android no lo instalaría."))
+                        }
+                        SignerCheck.Verdict.Unknown -> {
+                            apk.delete()
+                            return@withContext UpdateDownloadResult.Failed(tr("No se pudo leer quién firmó el APK descargado: no se instala."))
+                        }
                     }
                     UpdateDownloadResult.ReadyToInstall(apk)
                 } finally {
@@ -220,7 +238,7 @@ class GitHubReleaseUpdater(private val context: Context) {
         if (!apk.isFile) return null
         val packageInfo = packageArchiveInfo(apk) ?: return null
         if (packageInfo.packageName != context.packageName) return null
-        if (signedByAnotherKey(packageInfo)) return null
+        if (signer(packageInfo) != SignerCheck.Verdict.Same) return null
         return apk.takeIf { packageVersionCode(packageInfo) > installedVersionCode() }
     }
 
@@ -251,11 +269,11 @@ class GitHubReleaseUpdater(private val context: Context) {
     }
 
     /**
-     * True when the downloaded package and the installed app are both known to be signed and share no certificate: Android would refuse the update, so it is not offered.
-     * When either side cannot be read the decision is left to Android's installer, which makes the same check.
+     * Whether the downloaded package is signed like the installed app (and, when the build names it, with the certificate of the releases): only [SignerCheck.Verdict.Same] is handed to
+     * Android's installer. A side that cannot be read is [SignerCheck.Verdict.Unknown] and is refused too.
      */
-    private fun signedByAnotherKey(candidate: PackageInfo): Boolean =
-        runCatching { SignerCheck.mismatch(signerDigests(installedPackageInfo()), signerDigests(candidate)) }.getOrDefault(false)
+    private fun signer(candidate: PackageInfo): SignerCheck.Verdict =
+        runCatching { SignerCheck.verdict(signerDigests(installedPackageInfo()), signerDigests(candidate), BuildConfig.RELEASE_CERT_SHA256) }.getOrDefault(SignerCheck.Verdict.Unknown)
 
     @Suppress("DEPRECATION")
     private fun packageVersionCode(packageInfo: PackageInfo): Long =
@@ -282,6 +300,10 @@ class GitHubReleaseUpdater(private val context: Context) {
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         const val DEFAULT_BUFFER_SIZE = 8192
         const val MAX_REDIRECTS = 5
+        /** The largest APK that is downloaded (the app is a few tens of megabytes): a bigger answer is not the release and cannot fill the phone. */
+        const val MAX_APK_BYTES = 200L * 1024 * 1024
+        /** The largest answer of the release feed that is read. */
+        const val MAX_FEED_BYTES = 1024 * 1024
     }
 }
 

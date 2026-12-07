@@ -130,7 +130,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = host, onValueChange = { host = it.trim() }, modifier = Modifier.weight(1f), singleLine = true,
-                            label = { Text(tr("Servidor")) }, placeholder = { Text("192.168.0.180") }, leadingIcon = { Icon(Icons.Filled.Dns, null) },
+                            label = { Text(tr("Servidor")) }, placeholder = { Text("192.0.2.10") }, leadingIcon = { Icon(Icons.Filled.Dns, null) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         )
                         OutlinedTextField(

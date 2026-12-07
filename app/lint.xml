@@ -5,9 +5,6 @@
          IPv4 literal (ServerEndpoint), the app refuses http to a host it has reached over https, and an https address is checked against the pin of the installation's certificate. A network
          security configuration cannot name a range of addresses, so it cannot say "only the house". -->
     <issue id="InsecureBaseConfiguration" severity="ignore" />
-    <!-- The local authority that the TLS profile of the installation (Caddy) makes is installed on the phone as a user certificate; without trusting those the profile could not be used. The
-         key of that authority is pinned on first use or paired by hand (CertificatePins.kt). -->
-    <issue id="AcceptsUserCertificates" severity="ignore" />
     <!-- The pin of the key of the installation's certificate is added on top of the system's own trust manager, which is called first; nothing is trusted that the system does not (unless the
          person paired that exact key by hand). -->
     <issue id="CustomX509TrustManager" severity="ignore" />

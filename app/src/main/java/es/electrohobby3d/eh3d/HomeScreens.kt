@@ -129,7 +129,7 @@ fun HomePage(model: Eh3dViewModel) {
             }
         }
         if (fleet.busy + fleet.waiting > 0) item {
-            Button({ askAll = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARADA DE EMERGENCIA DE TODAS")) }
+            Button({ askAll = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARADA DE EMERGENCIA DE TODAS")) }
             if (!model.canOperate) Text(tr("Su usuario solo puede ver: no puede hacer esto."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         if (fleet.machines.isEmpty()) item { Card { Text(if (model.offline) tr("Sin conexión con el servidor.") else tr("El servidor no tiene máquinas todavía. Se añaden desde EH3D-STUDIO."), color = Forge.Dim) } }

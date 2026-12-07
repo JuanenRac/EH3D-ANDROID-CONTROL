@@ -73,9 +73,9 @@ object ReleaseMetadataParser {
         return value.removePrefix("sha256:").takeIf { SHA256_HEX.matches(it) }
     }
 
-    /** A release that publishes no digest cannot be checked; one that does must match. */
+    /** A release that publishes no digest cannot be checked, so it is refused; one that does must match. */
     fun digestMatches(expected: String?, actual: String): Boolean =
-        expected == null || expected.equals(actual, ignoreCase = true)
+        expected != null && expected.equals(actual, ignoreCase = true)
 }
 
 /** A string member, or [default] when it is missing or not a string. */

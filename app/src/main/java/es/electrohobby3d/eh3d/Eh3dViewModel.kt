@@ -193,6 +193,12 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingStops = emptyList<PendingStop>()
     /** Whether the summary of a job is shown before it starts (on by default; the person can turn it off in the settings). */
     var confirmStart by mutableStateOf(preferences.getBoolean("confirm_start", true)); private set
+    /** Whether a touch is dropped while another app draws over this one (on by default; see [ObscuredTouchPolicy]). */
+    var filterObscured by mutableStateOf(preferences.getBoolean(ObscuredTouchPolicy.SWITCH, ObscuredTouchPolicy.ENABLED_BY_DEFAULT)); private set
+    /** Whether the phone's own lock is asked before Resume, Confirm and the orders to a Bambu printer (on by default; see [PhoneLock]). */
+    var askPhoneLock by mutableStateOf(preferences.getBoolean(PhoneLock.SWITCH, PhoneLock.ASK_BY_DEFAULT)); private set
+    /** Whether the notices show the machine and what happened on the locked screen (on by default; off: only that a machine needs attention). */
+    var noticesOnLockScreen by mutableStateOf(preferences.getBoolean(Notifier.LOCK_SCREEN_SWITCH, Notifier.LOCK_SCREEN_BY_DEFAULT)); private set
     var message: String? by mutableStateOf(null); private set
 
     /** The job the server did not go on with by itself, and its reason: the page of that job keeps it, a message that goes away is not enough. */
@@ -504,6 +510,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissMessage() { message = null }
     fun chooseConfirmStart(value: Boolean) { confirmStart = value; preferences.edit().putBoolean("confirm_start", value).apply() }
+    fun chooseFilterObscured(value: Boolean) { filterObscured = value; preferences.edit().putBoolean(ObscuredTouchPolicy.SWITCH, value).apply() }
+    fun chooseAskPhoneLock(value: Boolean) { askPhoneLock = value; preferences.edit().putBoolean(PhoneLock.SWITCH, value).apply() }
+    fun chooseNoticesOnLockScreen(value: Boolean) { noticesOnLockScreen = value; preferences.edit().putBoolean(Notifier.LOCK_SCREEN_SWITCH, value).apply() }
     /** Asks the server now instead of waiting for the next try (the waits grow while the server is away). */
     fun retryNow() { if (phase == Phase.SignedIn) poll() }
     fun dismissStopNote(machineId: String) { stopNotes = stopNotes.filter { it.machineId != machineId } }
@@ -999,6 +1008,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         listOfNotNull(ServerErrors.text(error.code, Tr.language), error.message?.takeIf { it != error.code }).joinToString(" ").ifBlank { error.code }
 
     private fun errorText(error: ApiException): String = when {
+        error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeMismatch() -> tr("El certificado del servidor no es el que se guardó la primera vez: no se conecta.")
         error.status == 0 -> tr("No se alcanza el servidor. Compruebe la dirección y que el teléfono está en la misma red.")
         error.code == "bad_credentials" || error.code == "invalid_credentials" || error.status == 401 -> tr("Usuario o contraseña incorrectos.")
         error.code == "bad_setup" -> tr("El código de alta no es correcto.")

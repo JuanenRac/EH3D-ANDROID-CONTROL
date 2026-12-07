@@ -60,6 +60,7 @@ fun MjpegFeed(url: String, modifier: Modifier = Modifier, sampleSize: Int = 1, r
                     // [resolve] turns the plain address into one with a stream ticket (a viewer cannot watch without it); a ticket is for one use, so each try asks for a new one
                     val target = runCatching { resolve?.invoke(url) }.getOrNull() ?: url
                     connection = URL(target).openConnection() as HttpURLConnection
+                    es.electrohobby3d.eh3d.network.ServerTrust.prepare(connection, connection.url.host)
                     connection.connectTimeout = 8_000
                     connection.readTimeout = 20_000
                     connection.setRequestProperty("Accept", "multipart/x-mixed-replace")

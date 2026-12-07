@@ -17,6 +17,9 @@ android { namespace = "es.electrohobby3d.eh3d"; compileSdk { version = release(3
     defaultConfig { applicationId = "es.electrohobby3d.eh3d"; minSdk = 26; targetSdk = 37; versionCode = 25; versionName = "0.2.5" }
     buildFeatures { compose = true; buildConfig = true }
     defaultConfig { listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID").forEach { buildConfigField("String", it, "\"${firebase[it].orEmpty()}\"") } }
+    // The SHA-256 (hexadecimal) of the certificate the releases are signed with, given by the maintainer when building (-Peh3d.releaseCertSha256=...); empty: an update must share a
+    // certificate with the installed app, as Android itself requires. A downloaded update that does not carry it is refused before the installer is opened.
+    defaultConfig { buildConfigField("String", "RELEASE_CERT_SHA256", "\"${(project.findProperty("eh3d.releaseCertSha256") as String?).orEmpty().filter { it.isLetterOrDigit() }.lowercase()}\"") }
     // The eight languages of the app and no other: without this the APK also carries the texts of the libraries in every language they have, and the phone offers those.
     // The default (English) texts are always kept. tools/check_languages.py holds this list, the resource folders and the languages of the built APK.
     androidResources { localeFilters += listOf("en", "es", "de", "fr", "it", "ja", "zh-rCN", "pt-rPT") }

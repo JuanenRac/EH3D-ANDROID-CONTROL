@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Touches through the overlay of another app are dropped (safety, not tried on a phone):** while another app draws over this one, a touch on Resume, Confirm or an order to a Bambu printer is ignored, and from Android 12 the overlays of other apps are hidden while the app is in front; the stop buttons always work. A switch in Settings turns it off for a harmless overlay (on by default).
+- **Resume, Confirm and the Bambu orders ask for the phone's own lock (safety, not tried on a phone):** the PIN, pattern or password of the phone (no fingerprint or face) is asked before the order goes; a cancelled lock sends nothing, a phone with no lock asks nothing, and the stop of a print is never held back. A switch in Settings turns it off (on by default).
+- **The key of a secure server is pinned (security, not tried on a phone):** the first time, the app keeps the key of the issuer of the server's certificate (or of the server's own key when it stands alone) and refuses a later certificate that does not match, as the iPhone app does; an authority of the installation is accepted only once its key is paired. Certificates a person installed on the phone are no longer trusted, and GitHub is reached over HTTPS only.
+- **The answers of the server and the update are read up to a limit (security):** an answer of the server longer than 16 MB ends as `download_too_big` instead of filling the memory of the phone, the release feed is read up to 1 MB and the APK of an update up to 200 MB.
+- **A downloaded update that cannot be checked is refused (security):** a release that publishes no SHA-256 of its APK is not downloaded, and an APK whose signer cannot be read is not handed to the installer. The build can also name the SHA-256 of the certificate of the releases (`-Peh3d.releaseCertSha256=...`), and an update that does not carry it is refused.
+- **What a notice shows on the locked screen is a switch:** by default a notice shows the machine and what happened, as before; turned off in Settings, the locked screen only says that a machine needs attention.
+- **The examples of addresses use documentation addresses:** the hint of the address field and the tests no longer name an address of a real network.
+- **The launchers wait before they close without python:** `build.bat` and `test.bat` pause at the end, and `build.sh` and `test.sh` wait for Enter when they run in a terminal; `NOPAUSE=1` skips the wait. A `.gitattributes` keeps the line ends of the scripts.
+
 ## [0.2.5] - Program files from a phone for CNC and laser machines, held until a person releases them, and one list of printers
 
 - **Build with Android API 37.1:** the app is compiled against API 37.1, which the new Compose libraries ask for; the target stays at 37. Android Gradle plugin 9.5.3, Gradle 9.9.3, Compose BOM 2026.11.01 and fragment 1.9.1.

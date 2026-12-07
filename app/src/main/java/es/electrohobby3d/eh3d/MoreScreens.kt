@@ -87,6 +87,21 @@ fun MorePage(model: Eh3dViewModel) {
                 Switch(model.confirmStart, { model.chooseConfirmStart(it) })
             }
             Text(tr("Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para empezar. Desactivado: Empezar solo pide una confirmación."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Ignorar los toques cuando otra app se dibuja encima"), Modifier.weight(1f), color = Forge.Text)
+                Switch(model.filterObscured, { model.chooseFilterObscured(it) })
+            }
+            Text(tr("Activado por defecto. Otra app no puede pulsar por usted Reanudar, Confirmar ni las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de Reanudar, Confirmar y las órdenes Bambu"), Modifier.weight(1f), color = Forge.Text)
+                Switch(model.askPhoneLock, { model.chooseAskPhoneLock(it) })
+            }
+            Text(tr("Activado por defecto. Si el móvil no tiene bloqueo, no se pregunta nada."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Mostrar los avisos en la pantalla bloqueada"), Modifier.weight(1f), color = Forge.Text)
+                Switch(model.noticesOnLockScreen, { model.chooseNoticesOnLockScreen(it) })
+            }
+            Text(tr("Activado por defecto. Apagado, en la pantalla bloqueada solo se ve que una máquina necesita atención."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         Card {
             Title(tr("Conexión con el servidor"))

@@ -29,7 +29,7 @@ class ServerEndpointTest {
     }
 
     @Test fun recognisesEveryPrivateRangeAndNothingElse() {
-        for (host in listOf("10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.255", "192.168.0.180", "127.0.0.1", "127.1.2.3", "localhost")) {
+        for (host in listOf("10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.255", "10.20.30.40", "192.168.77.10", "127.0.0.1", "127.1.2.3", "localhost")) {
             assertTrue(host, ServerEndpoint.isPrivateLanHost(host))
         }
         for (host in listOf("172.15.0.1", "172.32.0.1", "192.169.0.1", "11.0.0.1", "8.8.8.8", "256.1.1.1", "1.2.3", "1.2.3.4.5", "", "eh3d.local", "1.2.3.4x")) {
@@ -56,7 +56,7 @@ class ServerEndpointTest {
     @Test fun aPublicIpAddressIsToldFromANameAndFromTheHouse() {
         assertTrue(ServerEndpoint.usesPublicIpAddress("203.0.113.9"))
         assertTrue(ServerEndpoint.usesPublicIpAddress("https://203.0.113.9:8443/"))
-        assertFalse(ServerEndpoint.usesPublicIpAddress("192.168.0.180"))
+        assertFalse(ServerEndpoint.usesPublicIpAddress("10.20.30.40"))
         assertFalse(ServerEndpoint.usesPublicIpAddress("http://10.0.0.5"))
         assertFalse(ServerEndpoint.usesPublicIpAddress("casa.duckdns.org"))
         assertFalse(ServerEndpoint.usesPublicIpAddress("https://casa.duckdns.org"))

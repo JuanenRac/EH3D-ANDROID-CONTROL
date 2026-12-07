@@ -19,7 +19,7 @@ private class ReversingBox(private val tag: String = "A") : SecretBox {
 }
 
 class SessionVaultTest {
-    private val origin = "http://192.168.0.180:18200"
+    private val origin = "http://10.20.30.40:18200"
 
     @Test fun `keeps the session of the server and gives it back`() {
         val vault = SessionVault(MemoryStore(), ReversingBox())

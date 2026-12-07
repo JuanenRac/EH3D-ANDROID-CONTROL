@@ -60,6 +60,7 @@ object Push {
 class Eh3dApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        es.electrohobby3d.eh3d.network.ServerTrust.init(this)
         Push.init(this)
     }
 }

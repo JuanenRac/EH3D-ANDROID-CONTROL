@@ -30,6 +30,9 @@ private data class BambuAsk(val question: String, val name: String, val body: St
 @Composable
 fun BambuOrdersBlock(w: WorkMachine, model: Eh3dViewModel) {
     if (!model.canOperate) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // every order but the stop of the print waits for the phone's own lock when it is asked (Settings)
+    val send: (String, String) -> Unit = { name, body -> if (body == BambuOrders.printBody("stop")) model.bambuOrder(w, name, body) else context.withPhoneLock(model) { model.bambuOrder(w, name, body) } }
     val state = w.bambu
     if (!state.any) {
         Text(tr("Las órdenes a esta impresora están apagadas en el servidor."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
@@ -44,12 +47,12 @@ fun BambuOrdersBlock(w: WorkMachine, model: Eh3dViewModel) {
     Title(tr("Órdenes Bambu Lab"))
     if (state.lightFan) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ model.bambuOrder(w, "light", BambuOrders.lightBody(true)) }, enabled = model.canOrder) { Text(tr("Encender la luz")) }
-            OutlinedButton({ model.bambuOrder(w, "light", BambuOrders.lightBody(false)) }, enabled = model.canOrder) { Text(tr("Apagar la luz")) }
+            OutlinedButton({ send("light", BambuOrders.lightBody(true)) }, enabled = model.canOrder) { Text(tr("Encender la luz")) }
+            OutlinedButton({ send("light", BambuOrders.lightBody(false)) }, enabled = model.canOrder) { Text(tr("Apagar la luz")) }
         }
         val percent = BambuOrders.wholeWithin(fan, 0, 100)
         OutlinedTextField(fan, { fan = it }, label = { Text(tr("Ventilador de pieza (0 a 100 %)")) }, keyboardOptions = numbers, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedButton({ percent?.let { model.bambuOrder(w, "fan", BambuOrders.fanBody(it)) } }, enabled = model.canOrder && percent != null) { Text(tr("Fijar el ventilador")) }
+        OutlinedButton({ percent?.let { send("fan", BambuOrders.fanBody(it)) } }, enabled = model.canOrder && percent != null) { Text(tr("Fijar el ventilador")) }
     }
     if (state.temperature) {
         val max = if (bed) state.bedMaxC else state.nozzleMaxC
@@ -79,7 +82,7 @@ fun BambuOrdersBlock(w: WorkMachine, model: Eh3dViewModel) {
     if (ask != null) {
         AskAgain(
             tr("Órdenes Bambu Lab"), ask.question, tr("ENVIAR"), tr("No enviar"), true,
-            onConfirm = { asked = null; model.bambuOrder(w, ask.name, ask.body) }, onDismiss = { asked = null },
+            onConfirm = { asked = null; send(ask.name, ask.body) }, onDismiss = { asked = null },
         )
     }
 }
