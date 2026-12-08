@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The four new refusals of the server are told in the eight languages:** `hold_required`, `https_required`, `station_limit` and `unknown_station`, the same words as Studio.
 - **Moving a CNC machine by hand and the test fire of a laser, with a hold-to-run button (safety):** the card of a CNC machine shows the six directions of a jog with three steps, the card of a laser a test pulse at 1 % for 0.2 s; nothing shows before the person confirms apart, and each move or pulse goes only while a finger stays on its button: the app asks the server for a hold, beats it twice in each window of the server, names it in the order and lets it go when the finger leaves (the server stops a move that may still be going), at the most for the longest time the server allows. 4 new tests; not tried on a machine.
 - **Pairing with the server by the QR code of Studio (security):** the More page takes the text of the QR code (`eh3d-pin:...`) and keeps the key of the certificate of the server, so a secure connection through the installation's own authority works and any other certificate is refused; the keys kept can be forgotten, and the pinning has a switch (on by default).
 - **The copy of the settings contract is the server's current one:** the settings page knows the new switch of the server that lets only a registered station start a machine, and that a program token now lasts 90 days by default.
