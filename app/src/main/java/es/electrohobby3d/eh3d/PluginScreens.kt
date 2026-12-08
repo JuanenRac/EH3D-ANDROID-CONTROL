@@ -105,6 +105,8 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
             Text(tr("Solo un administrador puede soltar el enclavamiento de una máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         if (w.plugin == "bambu") BambuOrdersBlock(w, model)
+        // moving a CNC machine by hand or a test fire of a laser: confirmed apart, then only while a finger holds the button
+        HoldBlock(w, model)
         // the settings of single objects of a laser job: an operator only; the server only checks the changes
         if (w.plugin == "laser" && model.canOperate) {
             OutlinedButton({ model.openLaserObjects(w.id) }, modifier = Modifier.fillMaxWidth()) { Text(lo("lo_title")) }

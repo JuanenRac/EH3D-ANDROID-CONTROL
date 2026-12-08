@@ -36,6 +36,8 @@ import es.electrohobby3d.eh3d.model.PrinterListing
 import es.electrohobby3d.eh3d.model.PrinterView
 import es.electrohobby3d.eh3d.model.printersAfterFailure
 import es.electrohobby3d.eh3d.model.MachineSafety
+import es.electrohobby3d.eh3d.model.HoldTicket
+import es.electrohobby3d.eh3d.model.HoldToRun
 import es.electrohobby3d.eh3d.model.WorkJob
 import es.electrohobby3d.eh3d.model.WorkMachine
 import es.electrohobby3d.eh3d.model.addCandidate
@@ -79,6 +81,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 
 /** The pages of the app; the back button walks back through the ones that were opened. */
 sealed interface Page {
@@ -433,6 +437,49 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             refreshNow()
         }
     }
+
+    // ---- the hold-to-run button of a jog or a test fire: the person confirmed apart before the button is shown
+    /** The machine whose hold-to-run button is held now, or null. */
+    var holding by mutableStateOf<String?>(null)
+        private set
+    private var holdTask: Task? = null
+
+    /**
+     * The finger is on the button: a hold is asked for, beaten twice in each window of the server while the finger stays (for the longest time the server allows at the most), and the order
+     * (`HoldToRun.JOG_ROUTE` or `HoldToRun.FIRE_ROUTE`, its body made with the hold) goes once. When the finger leaves, [holdUp] ends it and the hold is let go: the server stops a move it
+     * allowed that may still be going. A beat that fails ends the hold here too, so the machine never goes on without the finger on the button.
+     */
+    fun holdDown(machine: WorkMachine, route: String, body: (String) -> String) {
+        if (holdTask != null || !canOrder) return
+        holding = machine.id
+        holdTask = viewModelScope.launch {
+            var ticket: HoldTicket? = null
+            try {
+                val t = api.holdArm(machine.id)
+                ticket = t
+                val started = clock()
+                val beats = launch {
+                    while (isActive && !HoldToRun.overdue(t, started, clock())) {
+                        delay(HoldToRun.beatEveryMs(t))
+                        try { api.holdBeat(machine.id, t.hold) } catch (error: ApiException) { message = errorText(error); break }
+                    }
+                    if (HoldToRun.overdue(t, started, clock())) message = tr("Se acabó el tiempo máximo del botón mantenido: suéltelo y vuelva a pulsarlo.")
+                }
+                api.heldOrder(machine.id, route, body(t.hold))
+                beats.join()
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else message = orderError(error)
+            } finally {
+                val t = ticket
+                if (t != null) withContext(NonCancellable) { runCatching { api.holdRelease(machine.id, t.hold) } }
+                holding = null
+                holdTask = null
+            }
+        }
+    }
+
+    /** The finger left the hold-to-run button. */
+    fun holdUp() { holdTask?.cancel() }
 
     /** One order to a Bambu printer, sent once; the screen has asked twice for the ones that heat, pause or stop. */
     fun bambuOrder(machine: WorkMachine, name: String, body: String) = order("bambu ${machine.id} $name") { api.bambuOrder(machine.id, name, body); message = tr("Orden enviada.") }

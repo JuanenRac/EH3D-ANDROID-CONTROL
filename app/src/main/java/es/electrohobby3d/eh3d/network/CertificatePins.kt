@@ -93,19 +93,47 @@ class PinStore(private val get: (String) -> String?, private val put: (String, S
  * server; a chain that the system does not trust is accepted only when it leads to a key already paired for that server. The host name is still checked by HttpsURLConnection.
  */
 object ServerTrust {
+    /** The switch of the pinning (on by default): off, a secure connection is judged by the authorities of the system only and no key of a server is kept. */
+    const val PIN_SWITCH = "pin_server_key"
+    const val PIN_BY_DEFAULT = true
+
     @Volatile private var store: PinStore? = null
     @Volatile private var mismatchHost: String? = null
+    @Volatile var pinning: Boolean = PIN_BY_DEFAULT
+        private set
+    @Volatile private var keep: (Boolean) -> Unit = {}
 
     fun init(context: Context) {
         val preferences = context.applicationContext.getSharedPreferences("eh3d-control", Context.MODE_PRIVATE)
         store = PinStore({ preferences.getString(it, null) }, { k, v -> preferences.edit().putString(k, v).apply() }, { preferences.edit().remove(it).apply() })
+        pinning = preferences.getBoolean(PIN_SWITCH, PIN_BY_DEFAULT)
+        keep = { value -> preferences.edit().putBoolean(PIN_SWITCH, value).apply() }
     }
+
+    /** Turns the pinning on or off (the switch of the settings). */
+    fun choosePinning(value: Boolean) { pinning = value; keep(value) }
+
+    /** Pairs the server at [host] with the key of a QR code of Studio (`eh3d-pin:...`): from then on its certificate is accepted only with that key. False when the text is not a pin, or names another host. */
+    fun pair(host: String, qrText: String): Boolean {
+        val pins = store ?: return false
+        val (named, pin) = PinStore.parseQr(qrText) ?: return false
+        if (host.isBlank() || (named != null && !named.equals(host, ignoreCase = true))) return false
+        pins.add(pin, host)
+        return pins.pins(host).contains(pin)
+    }
+
+    /** The keys kept for [host]. */
+    fun pinsOf(host: String): List<String> = store?.pins(host).orEmpty()
+
+    /** Forgets the keys of [host]: the next secure connection pins again the first time. */
+    fun forget(host: String) { store?.clear(host) }
 
     /** True once after a connection was refused because the certificate did not match the pin (or came from an authority nobody paired). */
     fun takeMismatch(): Boolean { val had = mismatchHost != null; mismatchHost = null; return had }
 
     /** Gives a secure [connection] to [host] the pinned trust; a plain one is left as it is (the app only lets plain HTTP go to a private address). */
     fun prepare(connection: HttpURLConnection, host: String) {
+        if (!pinning) return
         val pins = store ?: return
         if (connection is HttpsURLConnection) connection.sslSocketFactory = factory(pins, host)
     }

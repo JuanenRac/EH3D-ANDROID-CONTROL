@@ -3,6 +3,8 @@
 package es.electrohobby3d.eh3d.network
 
 import es.electrohobby3d.eh3d.BuildConfig
+import es.electrohobby3d.eh3d.model.HoldTicket
+import es.electrohobby3d.eh3d.model.HoldToRun
 import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.ConnectionSettings
 import es.electrohobby3d.eh3d.model.Fleet
@@ -307,6 +309,19 @@ open class Eh3dApi(
     suspend fun bambuOrder(machine: String, order: String, body: String) {
         call("/work/machines/${q(machine)}/bambu/$order", "POST", body)
     }
+
+    /** Asks for a hold-to-run of a machine after the person confirmed apart (`POST /work/machines/{id}/hold`): a phone jogs or test-fires only while it beats the hold. */
+    suspend fun holdArm(machine: String): HoldTicket =
+        HoldToRun.parseTicket(call("/work/machines/${q(machine)}/hold", "POST", HoldToRun.askBody())) ?: throw ApiException(200, "bad_json", "the answer is not a hold")
+
+    /** One beat of the hold while the finger is on the button. */
+    suspend fun holdBeat(machine: String, hold: String) { call("/work/machines/${q(machine)}/hold/${q(hold)}/beat", "POST", "{}") }
+
+    /** The finger left the button: the hold ends (and the server stops a move it allowed that may still be going). */
+    suspend fun holdRelease(machine: String, hold: String) { call("/work/machines/${q(machine)}/hold/${q(hold)}", "DELETE") }
+
+    /** A jog or a test fire that names the hold (`HoldToRun.jogBody`, `HoldToRun.fireBody`). Never sent twice once the server has answered. */
+    suspend fun heldOrder(machine: String, route: String, body: String) { call("/work/machines/${q(machine)}/$route", "POST", body) }
 
     /** Releases the latch of an emergency stop or of a fault (an administrator); a plugin that does not latch has no such route and nothing is asked. Returns false when there was nothing to send. */
     suspend fun releaseWork(machine: WorkMachine): Boolean {

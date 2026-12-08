@@ -63,6 +63,7 @@ fun MorePage(model: Eh3dViewModel) {
             }
         }
         if (model.canAdmin && model.switches.isNotEmpty()) ServerSwitchesCard(model)
+        PairingCard(model)
         Card {
             Title(tr("Actualización desde GitHub"))
             Text(trf("Versión instalada: %s", BuildConfig.VERSION_NAME), color = Forge.Text)
