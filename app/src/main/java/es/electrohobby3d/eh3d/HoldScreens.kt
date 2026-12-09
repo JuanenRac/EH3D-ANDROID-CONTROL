@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import es.electrohobby3d.eh3d.model.HoldSettings
 import es.electrohobby3d.eh3d.model.HoldToRun
 import es.electrohobby3d.eh3d.model.WorkMachine
 
@@ -47,6 +49,34 @@ fun HeldButton(label: String, enabled: Boolean, active: Boolean, modifier: Modif
     ) { Text(label, color = Color.Black) }
 }
 
+/** The settings of the hold-to-run in the page More: the three steps and the feed of a jog and the power and length of a test fire, with their defaults. */
+@Composable
+fun HoldSettingsCard(model: Eh3dViewModel) {
+    val now = model.holdSettings
+    var steps by remember(now) { mutableStateOf(now.stepsText()) }
+    var feed by remember(now) { mutableStateOf(HoldSettings.number(now.feed)) }
+    var pct by remember(now) { mutableStateOf(HoldSettings.number(now.firePct)) }
+    var seconds by remember(now) { mutableStateOf(HoldSettings.number(now.fireSeconds)) }
+    var said by remember { mutableStateOf("") }
+    Card {
+        Title(tr("Mover a mano y disparo de prueba"))
+        Text(tr("El servidor limita cada movimiento y cada disparo con sus propios topes."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(steps, { steps = it }, label = { Text(tr("Pasos del movimiento a mano (mm, tres valores)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(feed, { feed = it }, label = { Text(tr("Avance del movimiento a mano (mm/min)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(pct, { pct = it }, label = { Text(tr("Potencia del disparo de prueba (%)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(seconds, { seconds = it }, label = { Text(tr("Duración del disparo de prueba (s)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({
+                val next = HoldSettings.of(steps, feed, pct, seconds)
+                if (next == null) said = tr("Algún valor no es válido: tres pasos de 0,001 a 1000 mm, avance de 1 a 30000 mm/min, duración de 0,01 a 10 s y potencia de 0,1 a 100 %.")
+                else { model.chooseHoldSettings(next); said = tr("Ajustes guardados.") }
+            }) { Text(tr("Guardar los ajustes")) }
+            TextButton({ model.chooseHoldSettings(HoldSettings()); said = tr("Ajustes guardados.") }) { Text(tr("Valores por defecto")) }
+        }
+        if (said.isNotEmpty()) Text(said, color = Forge.Amber, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /**
  * The block of a machine that moves by hand (CNC: the six directions and the step) or fires a test pulse (laser), for an operator, with no latch. Nothing is shown before the person confirms
  * apart; the confirmation lasts while the card is on the screen.
@@ -58,7 +88,8 @@ fun HoldBlock(w: WorkMachine, model: Eh3dViewModel) {
     if ((!jog && !fire) || !model.canOperate || w.latched) return
     var confirmed by remember(w.id) { mutableStateOf(false) }
     var asking by remember(w.id) { mutableStateOf(false) }
-    var step by remember(w.id) { mutableStateOf(HoldToRun.JOG_STEPS_MM[1]) }
+    val hs = model.holdSettings
+    var step by remember(w.id, hs) { mutableStateOf(hs.stepsMm[1]) }
     val held = model.holding == w.id
     val free = model.holding == null && model.canOrder
     Title(if (jog) tr("Mover a mano") else tr("Disparo de prueba"))
@@ -69,24 +100,24 @@ fun HoldBlock(w: WorkMachine, model: Eh3dViewModel) {
         if (jog) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Paso (mm)"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
-                HoldToRun.JOG_STEPS_MM.forEach { mm -> TextButton({ step = mm }, enabled = !held) { Text((if (mm == step) "• " else "") + mm.toString(), color = if (mm == step) Forge.Amber else Forge.Text) } }
+                hs.stepsMm.forEach { mm -> TextButton({ step = mm }, enabled = !held) { Text((if (mm == step) "• " else "") + HoldSettings.number(mm), color = if (mm == step) Forge.Amber else Forge.Text) } }
             }
             listOf("x", "y", "z").forEach { axis ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(-1.0, 1.0).forEach { sign ->
                         HeldButton(
                             (if (sign < 0) "−" else "+") + axis.uppercase(), enabled = free || held, active = held, modifier = Modifier.weight(1f),
-                            down = { model.holdDown(w, HoldToRun.JOG_ROUTE) { hold -> HoldToRun.jogBody(axis, sign * step, HoldToRun.JOG_FEED, hold) } },
+                            down = { model.holdDown(w, HoldToRun.JOG_ROUTE) { hold -> HoldToRun.jogBody(axis, sign * step, hs.feed, hold) } },
                             up = { model.holdUp() },
                         )
                     }
                 }
             }
         } else {
-            Text(trf("Pulso de %s %% durante %s s.", HoldToRun.FIRE_POWER_PCT.toString(), HoldToRun.FIRE_SECONDS.toString()), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Text(trf("Pulso de %s %% durante %s s.", HoldSettings.number(hs.firePct), HoldSettings.number(hs.fireSeconds)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             HeldButton(
                 tr("Mantener para disparar"), enabled = free || held, active = held, modifier = Modifier.fillMaxWidth(),
-                down = { model.holdDown(w, HoldToRun.FIRE_ROUTE) { hold -> HoldToRun.fireBody(HoldToRun.FIRE_POWER_PCT, HoldToRun.FIRE_SECONDS, hold) } },
+                down = { model.holdDown(w, HoldToRun.FIRE_ROUTE) { hold -> HoldToRun.fireBody(hs.firePct, hs.fireSeconds, hold) } },
                 up = { model.holdUp() },
             )
         }

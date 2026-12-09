@@ -4,6 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 package es.electrohobby3d.eh3d
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import es.electrohobby3d.eh3d.network.ServerTrust
 
 /** The host of the address of the server (`https://host:port`), or "" when there is none. */
@@ -33,6 +36,11 @@ fun PairingCard(model: Eh3dViewModel) {
     var pinning by remember { mutableStateOf(ServerTrust.pinning) }
     var kept by remember(host) { mutableStateOf(ServerTrust.pinsOf(host)) }
     var said by remember { mutableStateOf("") }
+    // the camera reads the code and only fills the box: the person still presses Emparejar, which checks the host
+    val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val read = result.contents
+        if (read.isNullOrBlank()) said = tr("No se leyó ningún código.") else { text = read.trim(); said = "" }
+    }
     Card {
         Title(tr("Emparejar con el servidor"))
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -44,7 +52,10 @@ fun PairingCard(model: Eh3dViewModel) {
             Text(tr("Primero indique la dirección del servidor."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             return@Card
         }
-        Text(tr("Pegue el texto del código QR de Studio (eh3d-pin:...). El móvil solo aceptará el certificado del servidor con esa clave."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        Text(tr("Escanee el código QR de Studio con la cámara o pegue su texto (eh3d-pin:...). El móvil solo aceptará el certificado del servidor con esa clave."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        OutlinedButton({
+            scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt(tr("Apunte la cámara al código QR de Studio")).setBeepEnabled(false))
+        }, modifier = Modifier.fillMaxWidth()) { Text(tr("Escanear el código QR con la cámara")) }
         OutlinedTextField(text, { text = it }, label = { Text(tr("Texto del código QR")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedButton({
             if (ServerTrust.pair(host, text)) { said = tr("Emparejado: se aceptará el certificado con esa clave."); text = ""; kept = ServerTrust.pinsOf(host) }

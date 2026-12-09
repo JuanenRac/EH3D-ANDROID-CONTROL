@@ -62,4 +62,28 @@ class HoldToRunTest {
         assertEquals("server.local", hostOf("https://server.local:18200"))
         assertEquals("", hostOf(""))
     }
+
+    @Test
+    fun the_steps_the_feed_and_the_test_fire_are_settings_of_the_app_with_their_defaults() {
+        val d = es.electrohobby3d.eh3d.model.HoldSettings()
+        assertEquals(listOf(0.1, 1.0, 10.0), d.stepsMm)
+        assertEquals(600.0, d.feed, 0.0)
+        assertEquals(1.0, d.firePct, 0.0)
+        assertEquals(0.2, d.fireSeconds, 0.0)
+        assertTrue(d.valid())
+        assertEquals("0.1, 1, 10", d.stepsText())
+        // written by the person, with a point or a comma as the decimal mark
+        val s = es.electrohobby3d.eh3d.model.HoldSettings.of("0,05; 0,5; 5", "300", "0,5", "0.1")!!
+        assertEquals(listOf(0.05, 0.5, 5.0), s.stepsMm)
+        assertEquals(0.5, s.firePct, 0.0)
+        assertNull(es.electrohobby3d.eh3d.model.HoldSettings.of("1, 2", "600", "1", "0.2"))
+        assertNull(es.electrohobby3d.eh3d.model.HoldSettings.of("0.1, 1, 10", "0", "1", "0.2"))
+        assertNull(es.electrohobby3d.eh3d.model.HoldSettings.of("0.1, 1, 10", "600", "101", "0.2"))
+        assertNull(es.electrohobby3d.eh3d.model.HoldSettings.of("0.1, 1, 10", "600", "1", "11"))
+        // kept on the phone and read back; a kept value that is not valid gives the defaults
+        val kept = es.electrohobby3d.eh3d.model.HoldSettings.pairs(s).toMap()
+        assertEquals(s, es.electrohobby3d.eh3d.model.HoldSettings.read { kept[it] })
+        assertEquals(d, es.electrohobby3d.eh3d.model.HoldSettings.read { null })
+        assertEquals(d, es.electrohobby3d.eh3d.model.HoldSettings.read { if (it == es.electrohobby3d.eh3d.model.HoldSettings.KEY_FEED) "99999" else kept[it] })
+    }
 }

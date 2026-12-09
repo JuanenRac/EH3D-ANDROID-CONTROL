@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- From Android 12: hides the overlays of other apps while this one is in front, so a covered button cannot be pressed through them (switch in Settings, on by default). -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <!-- the camera reads the QR code of Studio when the person asks for it; a phone without a camera still installs the app and pastes the text -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
         android:name=".Eh3dApp"
         android:allowBackup="false"

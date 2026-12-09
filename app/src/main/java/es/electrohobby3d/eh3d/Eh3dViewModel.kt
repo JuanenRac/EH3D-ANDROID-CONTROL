@@ -197,6 +197,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingStops = emptyList<PendingStop>()
     /** Whether the summary of a job is shown before it starts (on by default; the person can turn it off in the settings). */
     var confirmStart by mutableStateOf(preferences.getBoolean("confirm_start", true)); private set
+    /** The steps and feed of a jog and the power and length of a test fire from this phone (settings of the app; the server keeps its own tops). */
+    var holdSettings by mutableStateOf(es.electrohobby3d.eh3d.model.HoldSettings.read { preferences.getString(it, null) }); private set
     /** Whether a touch is dropped while another app draws over this one (on by default; see [ObscuredTouchPolicy]). */
     var filterObscured by mutableStateOf(preferences.getBoolean(ObscuredTouchPolicy.SWITCH, ObscuredTouchPolicy.ENABLED_BY_DEFAULT)); private set
     /** Whether the phone's own lock is asked before Resume, Confirm and the orders to a Bambu printer (on by default; see [PhoneLock]). */
@@ -557,6 +559,13 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissMessage() { message = null }
     fun chooseConfirmStart(value: Boolean) { confirmStart = value; preferences.edit().putBoolean("confirm_start", value).apply() }
+    fun chooseHoldSettings(value: es.electrohobby3d.eh3d.model.HoldSettings) {
+        if (!value.valid()) return
+        holdSettings = value
+        val edit = preferences.edit()
+        es.electrohobby3d.eh3d.model.HoldSettings.pairs(value).forEach { (k, v) -> edit.putString(k, v) }
+        edit.apply()
+    }
     fun chooseFilterObscured(value: Boolean) { filterObscured = value; preferences.edit().putBoolean(ObscuredTouchPolicy.SWITCH, value).apply() }
     fun chooseAskPhoneLock(value: Boolean) { askPhoneLock = value; preferences.edit().putBoolean(PhoneLock.SWITCH, value).apply() }
     fun chooseNoticesOnLockScreen(value: Boolean) { noticesOnLockScreen = value; preferences.edit().putBoolean(Notifier.LOCK_SCREEN_SWITCH, value).apply() }
