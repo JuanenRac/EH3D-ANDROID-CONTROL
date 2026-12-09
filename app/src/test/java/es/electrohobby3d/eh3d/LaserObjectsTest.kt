@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/LaserObjectsTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the settings of single objects of a laser job: the section `objects` of the settings contract (the copy of the app), the texts in eight languages, the reading of the two answers
 // of the server, the rules that decide before anything is sent (the same as the server and Studio), the limits that can only be hardened, the request of the check and the client against a simulated
 // server. All the data is made up; nothing was tried on a laser.

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/WorkSafetyTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the safety of the machines of the plugins as the phone decides it: the simulator badge, the interlocks, who may stop, release and start, the queue of a machine, the limits of a
 // printer and the switches of the server. The same cases are in EH3D-STUDIO (src/services/safety.test.ts); the SERVER decides in the end.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

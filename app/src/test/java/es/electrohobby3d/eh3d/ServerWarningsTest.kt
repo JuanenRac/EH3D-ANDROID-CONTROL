@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/ServerWarningsTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the warnings of a job view against the catalog of the server: the table of the app is the file docs/warning-codes.json of EH3D-SERVER, every code has its sentence in the
 // eight languages, and the page of a job writes every warning of its view (the twelve codes) with it. The check against the server repository is skipped when it is not next to this one.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/Tr.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the languages of the app: the eight of the EH3D programs (English, Spanish, Italian, German, French, Portuguese of Portugal, Chinese, Japanese), the same list and the same order as the programs on the computer.
 // The source text of the app is Spanish and each phrase is looked up by it in a table per language (assets/i18n/<code>.json, one JSON object: Spanish phrase -> translation). A phrase with
 // a hole is written with %s (or %d) and filled with `trf`. A variant of a language, if one is ever added, holds only the phrases that differ from its main language and takes the rest from it (none exists now).

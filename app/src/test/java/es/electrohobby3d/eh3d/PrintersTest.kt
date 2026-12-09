@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/PrintersTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the 3D printers as the phone reads them, read only: the cases shared with the iPhone app (printer_cases.json: simulated answers and hostile ones), random answers made from a
 // fixed seed, the words of the page and a socket of this computer for the request. Nothing here has talked to a real printer.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

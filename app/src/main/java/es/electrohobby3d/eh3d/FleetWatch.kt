@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/FleetWatch.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the watch of the fleet while the app is not in sight: a periodic job (WorkManager, every 15 minutes at best, the least Android allows) asks the server and tells,
 // in a notice, a machine that waits for the operator or a job that ended. It uses the session kept in the vault of the app; without a session, or when the server does not answer, it does nothing.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

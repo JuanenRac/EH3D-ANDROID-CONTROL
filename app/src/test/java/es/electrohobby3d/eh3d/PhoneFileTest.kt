@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/PhoneFileTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - a program file for a CNC or laser machine: offered only when the server says so, and a job that came from a phone has no way to be authorized or started here. GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 

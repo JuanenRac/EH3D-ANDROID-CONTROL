@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/SimulatedServerTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the app against a simulated EH3D-SERVER that has a memory: it hands out sessions, shows a fleet with a job and can be made to fail the ways a workshop server fails
 // (a link that drops, another service on the address, a 503, a restart that forgets the sessions, a stop that takes a moment to reach the machine). A phone that looks at the fleet the way the app
 // does, with the real client and the real rules of the link and of the stops, shows what the screen would say at each step. The clock is a number, so nothing waits and every run is the same.

@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-ANDROID-CONTROL - tools/gen_laser_objects_texts.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 """Writes app/src/main/assets/laser-objects-texts.json: the texts of the page of the settings of single objects of a laser job in eight languages.
 

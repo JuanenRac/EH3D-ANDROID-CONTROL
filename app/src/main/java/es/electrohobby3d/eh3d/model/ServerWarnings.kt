@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/model/ServerWarnings.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the sentence of every warning of a job view in the eight languages of the suite (English, Spanish, Italian, German, French, European Portuguese, Chinese, Japanese).
 // The table is assets/warning-codes.json, the file docs/warning-codes.json of EH3D-SERVER copied as it is by tools/sync_settings_contract.py (a list of {code, message: {language: sentence}}, the
 // languages named as the server names them: en, es, de, fr, it, ja, zh, pt-PT). A language of the app that is not one of the eight shows the English sentence; a code that a newer server has and this

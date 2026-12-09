@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/AttachmentScreens.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the attachments of an `.eh3d` file of the phone: the list, text and pictures shown inside, a copy saved of anything else. The file stays on the phone and the server is
 // not asked. Nothing is run, a link is only written out, and saving a program, a script, a page, an archive or an unknown file asks first. The rules are in model/Attachments.kt.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

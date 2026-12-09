@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/model/Orders.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the rules of the orders that set a machine going: sent once, never from old data, and an order with no answer is not told as one that did not happen.
 // Pure rules with no clock or screen in them, so they are tested; the iPhone app has the same rules.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

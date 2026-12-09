@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/SettingsLightTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the light view of the values in force of the settings of the server (`GET /api/v1/settings/values`): what is read from a good answer, what a secret, a key kept back and a cut value
 // become, the answers that are refused whole (cut, too long, another schema, hostile), the hash of the copy against the one of the server, the ETag that is kept and sent back, the choice between the full
 // contract and the light view by role, the `304`, an old server and a refused login, and the client against a simulated server. Fixed documents, no clock and no network.

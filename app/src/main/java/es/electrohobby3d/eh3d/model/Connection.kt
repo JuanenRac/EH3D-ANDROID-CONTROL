@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/model/Connection.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - how the app talks to the server: the settings of the connection (time-out, retries, mDNS) and the rules of the client of the suite that the app follows, as plain logic with no
 // clock or network in it so it is tested: the pauses between tries, which requests may be sent again, when a login is renewed, and the sessions that the server lists.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

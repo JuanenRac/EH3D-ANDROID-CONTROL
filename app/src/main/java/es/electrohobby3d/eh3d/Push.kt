@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/Push.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - notices that arrive with the app closed, through Firebase Cloud Messaging: off until the person switches them on, and only in a build that carries the
 // owner's own Firebase project (app/google-services.json, never in the repository). A message says which of three things happened and nothing else; the text is written here.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later, with the additional permission of LICENSE-EXCEPTION.md for the Google libraries.

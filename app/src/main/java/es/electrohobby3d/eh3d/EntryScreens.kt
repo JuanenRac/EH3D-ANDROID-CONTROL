@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/EntryScreens.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the first screens, in the manner of the apps of A.R.M.O.R. and HYDRA-UMC: the splash with the mark of the program, the screen that waits while the session of
 // the last time is tried, and the sign-in (the address of the server, the first administrator of a server that has none, the user and the password).
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

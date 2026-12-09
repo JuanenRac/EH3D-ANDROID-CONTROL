@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/build.gradle.kts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
 
 // The owner's own Firebase project, when its file is there (never in the repository): without it the app is built the same and offers no notices through Google.

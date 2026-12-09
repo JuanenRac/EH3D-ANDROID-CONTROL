@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/model/ServerLink.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - how honest the app is about its link to the server: connected, data that is getting old, no connection, or an address that answers another service.
 // One failure does not make the app say "no connection" (the Wi-Fi of a shop blinks); two in a row do, and the retries slow down while the server is away.
 // Pure rules with no clock or screen in them, so they are tested; the iPhone app has the same rules and both read the same test cases.

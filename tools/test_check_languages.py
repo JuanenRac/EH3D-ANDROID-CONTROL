@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-ANDROID-CONTROL - tools/test_check_languages.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 # EH3D-ANDROID-CONTROL - tools/test_check_languages.py: the check of the languages of the app, with small projects made for the test.   python -I tools/test_check_languages.py
 import importlib.util
 import tempfile

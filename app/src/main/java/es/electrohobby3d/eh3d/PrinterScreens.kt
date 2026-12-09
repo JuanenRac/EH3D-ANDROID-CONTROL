@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/PrinterScreens.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the 3D printers the server watches, on the home page and read only: health, state, temperatures, progress, time left, layer and alerts. There is not one control here: nothing
 // can be sent to a printer. What the printer did not say is written as unknown, never as zero; a server with the list switched off shows nothing.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/QualityScreens.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the ring of LEDs around the camera of the drill head and the quality check of the work: the camera looks at the board after the job, the analyser of the shop
 // (in the server, the same one the desktop program uses) judges the holes and the milled channels, and the verdict is shown big: correct, not correct, or cannot judge when the picture was
 // too poor. The ring of LEDs says the same in colour on the head.

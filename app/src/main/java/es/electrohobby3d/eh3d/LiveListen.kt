@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/main/java/es/electrohobby3d/eh3d/LiveListen.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - notices at once without Google: while a job runs, a foreground service asks the owner's own server every few seconds and tells a machine that waits
 // for the operator or a job that ended; it stops by itself when nothing is going on. Off until switched on; it starts when the app, in sight, sees a job running.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.

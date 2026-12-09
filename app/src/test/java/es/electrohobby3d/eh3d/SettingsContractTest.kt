@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/SettingsContractTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the page of the settings of the server: the contract it is drawn from (the copy kept in the app and a small one made here), the groups, the control of each type, the default
 // that can be restored, who may write, what is checked before anything is sent, a secret that is never shown, the restart that is told, the refusal of the server by its code, the live contract
 // against the copy, the texts in eight languages and the client against a simulated server. The copy is assets/settings-contract.json, the file docs/settings-contract.json of EH3D-SERVER.

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/ServerErrorsContractTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the table of refusal texts against the catalog of the server: every code of docs/error-codes.json of EH3D-SERVER has its text in the eight languages of the suite, and the table
 // has no code that the server no longer has. The checks that need the server repository next to this one are skipped when it is not there (a clone of this repository alone); the ones that do not need it
 // look at the table and at the codes that the server added after the copy of the catalog that the other tests keep.

@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-ANDROID-CONTROL - tools/check_coverage_floor.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 # EH3D-ANDROID-CONTROL - tools/check_coverage_floor.py: reads the JaCoCo report of the unit tests and fails when the lines that hold rules are less covered than a floor.
 #   python -I tools/check_coverage_floor.py REPORT_OR_FOLDER --floor 70 [--all-floor 20]
 # "Rules" are the packages with no screen in them (model, network, update) and the few classes of the root package that are plain logic (the address, the session, the languages, the refusal texts).

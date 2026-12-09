@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-ANDROID-CONTROL - app/src/test/java/es/electrohobby3d/eh3d/PnpNodesTest.kt
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-ANDROID-CONTROL - the nodes of the pick-and-place machines as the phone reads them: the list of GET /pnp/nodes, read only. A simulated answer of the server (nothing here has talked to a real feeder or head),
 // a seed that does not change for the random answers, and a socket of this computer for the request. EH3D-STUDIO has the forms; the phone never reads or sends a token.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
