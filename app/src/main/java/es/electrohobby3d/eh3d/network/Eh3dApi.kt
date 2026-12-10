@@ -281,12 +281,12 @@ open class Eh3dApi(
     suspend fun workJobs(): List<WorkJob> = parseWorkJobs(call("/work/jobs?limit=100"))
 
     /**
-     * Starts a job that waits in the queue. Only ever called from a button that a person pressed twice: nothing in the app starts a job by itself. With [hash] the start names the hash the person was
-     * shown, so a job that changed since is refused (`stale_authorization`) and nothing starts; without it the body is empty, as before.
+     * The route of the server that starts a job of the queue. No screen of the app calls it: a phone never sets a machine going. With [hash] the start names the hash that was shown, so a job that
+     * changed since is refused (`stale_authorization`) and nothing starts; without it the body is empty, as before.
      */
     suspend fun startWorkJob(id: String, hash: String = "") { call("/work/jobs/${q(id)}/start", "POST", if (hash.isEmpty()) "{}" else JSONObject().put("toolpath_sha256", hash).toString()) }
 
-    /** Authorizes the hash of a job that waits (scope `jobs:authorize`): the server records who authorised which hash. Only ever called from the second touch of a button. */
+    /** The route that authorizes the hash of a job that waits (scope `jobs:authorize`). No screen of the app calls it: the authorization is given in Studio or on the panel of the machine. */
     suspend fun authorizeWorkJob(id: String, hash: String) { call("/work/jobs/${q(id)}/authorize", "POST", JSONObject().put("toolpath_sha256", hash).toString()) }
 
     /** Creates a print from a file of the phone: the server checks it and keeps it in the queue, held. Nothing is started. */

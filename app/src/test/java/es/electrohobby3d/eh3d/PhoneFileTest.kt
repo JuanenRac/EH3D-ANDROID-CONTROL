@@ -17,14 +17,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneFileTest {
-    @Test fun aJobFromAPhoneIsNeverAuthorizedOrStartedFromThePhone() {
+    @Test fun aJobFromAPhoneIsMarkedAndCanBeCancelled() {
         val jobs = parseWorkJobs("""{"items":[
             {"id":"a","machine":"c1","plugin":"cnc","state":"queued","toolpath_sha256":"abc","held":true,"from_phone":true},
             {"id":"b","machine":"c1","plugin":"cnc","state":"queued","toolpath_sha256":"abc"}]}""")
-        assertFalse(MachineSafety.canStartJob(true, jobs[0]))
-        assertFalse(MachineSafety.canAuthorize(true, jobs[0]))
-        assertTrue(MachineSafety.canCancelJob(true, jobs[0]))
-        assertTrue(MachineSafety.canStartJob(true, jobs[1]))
+        assertEquals(listOf(true, false), jobs.map { it.fromPhone })
+        assertTrue(jobs.all { MachineSafety.canCancelJob(true, it) })
     }
 
     @Test fun aFileIsOfferedOnlyWhenTheServerSaysSoAndTheQueueDoesNotStartByItself() {

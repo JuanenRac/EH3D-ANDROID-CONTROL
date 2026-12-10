@@ -156,7 +156,7 @@ class SimulatedServerTest {
                         "/api/v1/work/machines/p1/emergency-stop" -> { printerLatched = true; reply(exchange, 200, """{"ok":true}""") }
                         "/api/v1/work/machines/l1/laser/release" -> if (admin) { laserLatched = false; reply(exchange, 200, """{"released":true}""") } else reply(exchange, 403, """{"error":"forbidden"}""")
                         "/api/v1/work/machines/p1/release" -> if (admin) { printerLatched = false; reply(exchange, 200, """{"released":true}""") } else reply(exchange, 403, """{"error":"forbidden"}""")
-                        "/api/v1/work/jobs/w-2/start" -> reply(exchange, 200, """{"id":"w-2","state":"running"}""")
+                        "/api/v1/work/jobs/w-2/cancel" -> reply(exchange, 200, """{"id":"w-2","state":"cancelled"}""")
                         else -> reply(exchange, 404, """{"error":"not_found"}""")
                     }
                 }
@@ -240,19 +240,18 @@ class SimulatedServerTest {
         )
     }
 
-    @Test fun `looking at the queue starts nothing, and a job starts only when it is asked for by its id`() = withSim { server, phone ->
+    @Test fun `looking at the queue starts nothing, and a waiting job can be cancelled but not started by a screen`() = withSim { server, phone ->
         phone.look()
         val jobs = runBlocking { phone.api.workJobs() }
         runBlocking { phone.api.workMachines() }
         assertEquals(listOf("w-2"), MachineSafety.activeJobs(jobs, "p1").map { it.id })
         assertEquals(listOf("w-1"), MachineSafety.activeJobs(jobs, "l1").map { it.id })
         val waiting = jobs.first { it.id == "w-2" }
-        assertTrue(MachineSafety.canStartJob(true, waiting))
-        assertFalse(MachineSafety.canStartJob(false, waiting))
-        assertFalse(MachineSafety.canStartJob(true, jobs.first { it.id == "w-1" }))
+        assertTrue(MachineSafety.canCancelJob(true, waiting))
+        assertFalse(MachineSafety.canCancelJob(false, waiting))
         assertTrue("reading the queue and the machines sent nothing", server.workCalls.isEmpty())
-        runBlocking { phone.api.startWorkJob(waiting.id) }
-        assertEquals(listOf("POST /api/v1/work/jobs/w-2/start"), server.workCalls.toList())
+        runBlocking { phone.api.cancelWorkJob(waiting.id) }
+        assertEquals(listOf("POST /api/v1/work/jobs/w-2/cancel"), server.workCalls.toList())
     }
 
     @Test fun `the switches of the server are read by an administrator only and the four are off`() = withSim { server, phone ->

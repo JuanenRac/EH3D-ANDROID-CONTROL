@@ -5,7 +5,7 @@
 // =============================================================================
 // EH3D-ANDROID-CONTROL - the machines of the plugins of the server (laser, pick-and-place, board station, CNC, Gerber, CAM, 3D printer, vision, CAD) and the switches of the server: what each machine says of
 // itself, a badge when it has only run against a simulator, the interlocks in red, the emergency stop with one touch and no question, the release of a latch (administrators, asked twice), the queue
-// of its jobs (a job is started by a person, asked twice, and never by itself) and the limits of temperature of a printer. The rules are in model/WorkSafety.kt; EH3D-STUDIO shows the same.
+// of its jobs (the phone shows and cancels them; it never authorizes or starts one) and the limits of temperature of a printer. The rules are in model/WorkSafety.kt; EH3D-STUDIO shows the same.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
@@ -39,7 +39,7 @@ import es.electrohobby3d.eh3d.model.WorkJob
 import es.electrohobby3d.eh3d.model.WorkMachine
 
 /** What a button of the card asks a second time before it does anything. */
-private enum class Ask { Release, Start, Cancel, Authorize }
+private enum class Ask { Release, Cancel }
 
 /** The question that waits for the second touch: what is asked and, for a job, which one. */
 private data class Pending(val ask: Ask, val job: WorkJob? = null)
@@ -69,7 +69,7 @@ fun switchNote(key: String): String = when (key) {
 
 /**
  * A machine of a plugin of the server: its state, the badge of the simulator, its interlocks in red, what the plugin says of it, the emergency stop (an operator: one touch, no question), the release of a
- * latch (an administrator: asked twice) and the jobs of its queue (an operator starts one, asked twice).
+ * latch (an administrator: asked twice) and the jobs of its queue (an operator cancels one; they are started in Studio or on the panel of the machine).
  */
 @Composable
 fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
@@ -120,7 +120,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         if (w.plugin == "printer3d" && model.canOperate && !w.autoStart) {
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) model.sendPrintFile(w.id, uri) }
             OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(tr("Enviar un archivo G-code")) }
-            Text(tr("El servidor comprueba el archivo y lo deja en la cola. No arranca solo: hay que empezarlo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Text(tr("El servidor comprueba el archivo y lo deja retenido. Desde el móvil no se puede iniciar."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         // a program file for a CNC or laser machine, only while the server offers it: it stays held and no phone starts it
         if (MachineSafety.canSendFile(model.canOperate, w)) {
@@ -131,7 +131,8 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         val queue = MachineSafety.activeJobs(model.workJobs, w.id)
         if (queue.isNotEmpty()) {
             Title(tr("Trabajos en la cola"))
-            if (MachineSafety.needsManualStart(w.plugin)) Text(tr("Una persona debe iniciar esta impresión: nada arranca solo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            // no phone sets a machine going, whatever its plugin: there is no button to start or authorize a job
+            Text(tr("Desde el móvil no se puede iniciar. El trabajo queda retenido hasta que se inicie en Studio o en el panel de la máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             queue.take(5).forEach { job ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -143,8 +144,6 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
                             AuthBadge(MachineSafety.authOf(job))
                         }
                     }
-                    if (MachineSafety.canAuthorize(model.canOperate, job)) TextButton({ pending = Pending(Ask.Authorize, job) }, enabled = model.canOrder) { Text(tr("Autorizar")) }
-                    if (!w.latched && MachineSafety.canStartJob(model.canOperate, job)) TextButton({ pending = Pending(Ask.Start, job) }, enabled = model.canOrder) { Text(tr("Empezar")) }
                     if (MachineSafety.canCancelJob(model.canOperate, job)) TextButton({ pending = Pending(Ask.Cancel, job) }) { Text(tr("Cancelar")) }
                 }
             }
@@ -157,16 +156,6 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
             Ask.Release -> AskAgain(
                 tr("Soltar el enclavamiento"), tr("¿Soltar el enclavamiento de esta máquina? Compruebe antes que es seguro volver a trabajar."), tr("SOLTAR"), tr("No soltar"), true,
                 onConfirm = { pending = null; model.releaseWork(w) }, onDismiss = { pending = null },
-            )
-            Ask.Start -> AskAgain(
-                tr("Empezar el trabajo"),
-                tr("¿Iniciar este trabajo? Compruebe que la máquina está lista y que nadie está en la zona de trabajo.") + (job?.takeIf { it.toolpathSha256.isNotEmpty() }?.let { j -> "\n\n" + trf("Código del trabajo: %s", MachineSafety.shortHash(j.toolpathSha256)) } ?: ""),
-                tr("INICIAR"), tr("No iniciar"), false,
-                onConfirm = { pending = null; if (job != null) model.startWorkJob(job) }, onDismiss = { pending = null },
-            )
-            Ask.Authorize -> AskAgain(
-                tr("Autorizar el trabajo"), trf("¿Autorizar este trabajo con el código %s? Compruebe que es el que se le mostró al prepararlo.", MachineSafety.shortHash(job?.toolpathSha256.orEmpty())), tr("AUTORIZAR"), tr("No autorizar"), false,
-                onConfirm = { pending = null; if (job != null) model.authorizeWorkJob(job) }, onDismiss = { pending = null },
             )
             Ask.Cancel -> AskAgain(
                 tr("Cancelar"), tr("¿Cancelar este trabajo?") + (job?.let { j -> "\n\n" + j.name.ifBlank { j.id } } ?: ""), tr("Cancelar"), tr("No cancelar"), true,

@@ -99,11 +99,6 @@ class WorkSafetyTest {
         assertFalse("a pick-and-place machine has no route to release", MachineSafety.canRelease(true, machine("pnp", """{"alarm":true}""")))
     }
 
-    @Test fun `a print waits for a person`() {
-        assertTrue(MachineSafety.needsManualStart("printer3d"))
-        assertFalse(MachineSafety.needsManualStart("laser"))
-    }
-
     @Test fun `the limits of temperature and the heaters of a printer are read and a missing heater shows a dash`() {
         val printer = machine("printer3d", """{"limits_c":{"hotend":260,"bed":100,"chamber":0},"temperatures":[{"name":"hotend","current_c":24.6,"target_c":200},{"name":"","current_c":1,"target_c":2},{"name":"bed","current_c":23,"target_c":60.4}]}""")
         assertEquals(TempLimits(260.0, 100.0, 0.0), printer.limits)
@@ -130,10 +125,7 @@ class WorkSafetyTest {
         assertEquals(emptyList<WorkJob>(), MachineSafety.activeJobs(jobs, "none"))
     }
 
-    @Test fun `a job is started only by an operator and only while it waits, and cancelled while it waits or is held`() {
-        assertTrue(MachineSafety.canStartJob(true, job("a", "m", "queued")))
-        assertFalse(MachineSafety.canStartJob(false, job("a", "m", "queued")))
-        for (state in listOf("running", "paused", "done", "failed", "cancelled")) assertFalse(state, MachineSafety.canStartJob(true, job("a", "m", state)))
+    @Test fun `a job is cancelled by an operator while it waits or is held`() {
         assertTrue(MachineSafety.canCancelJob(true, job("a", "m", "queued")))
         assertTrue(MachineSafety.canCancelJob(true, job("a", "m", "paused")))
         assertFalse("a running job is stopped with the emergency stop", MachineSafety.canCancelJob(true, job("a", "m", "running")))
@@ -186,22 +178,9 @@ class WorkSafetyTest {
         assertEquals("a job with no hash cannot be told authorized", JobAuth.Stale, MachineSafety.authOf(hashed("", "aa")))
     }
 
-    @Test fun `the button to authorize is offered to an operator for a queued job whose present hash is not authorized`() {
-        assertTrue(MachineSafety.canAuthorize(true, hashed("aa")))
-        assertTrue("an expired authorization can be given again", MachineSafety.canAuthorize(true, hashed("bb", "aa")))
-        assertFalse("already authorized", MachineSafety.canAuthorize(true, hashed("aa", "aa")))
-        assertFalse("a viewer", MachineSafety.canAuthorize(false, hashed("aa")))
-        assertFalse("no hash to authorize", MachineSafety.canAuthorize(true, hashed("")))
-        for (state in listOf("running", "paused", "done", "failed", "cancelled")) assertFalse(state, MachineSafety.canAuthorize(true, hashed("aa", state = state)))
-    }
-
-    @Test fun `the short hash is the first twelve characters and the refusals that ask for a new look are the two of the authorization`() {
+    @Test fun `the short hash is the first twelve characters`() {
         assertEquals("a3f9c2d1e4b7", MachineSafety.shortHash("a3f9c2d1e4b7a3f9c2d1"))
         assertEquals("abc", MachineSafety.shortHash("abc"))
         assertEquals("-", MachineSafety.shortHash(""))
-        assertTrue(MachineSafety.needsReview("stale_authorization"))
-        assertTrue(MachineSafety.needsReview("authorization_required"))
-        assertFalse(MachineSafety.needsReview("machine_busy"))
-        assertFalse(MachineSafety.needsReview("forbidden_scope"))
     }
 }

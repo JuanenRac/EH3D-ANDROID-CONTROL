@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// EH3D-ANDROID-CONTROL - a phone sends a job of a Bungard machine held: no screen starts it, answers its question or resumes it (the server refuses it), and stop, pause and cancel stay. GPL-3.0-or-later.
+// EH3D-ANDROID-CONTROL - a phone sends a job held, of a Bungard machine or of the general queue: no screen authorizes it, starts it, answers its question or resumes it, and stop, pause and cancel stay. GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
 import org.junit.Assert.assertEquals
@@ -19,8 +19,17 @@ class PhoneNeverStartsTest {
         val call = Regex("""\bapi\s*\.\s*(start|confirm|resume)\s*\(""")
         val found = sources.filter { call.containsMatchIn(it.readText(Charsets.UTF_8)) }.map { it.name }
         assertEquals(emptyList<String>(), found)
-        val order = Regex("""\bmodel\s*\.\s*(start|startPrepared|confirm|resume)\s*\(""")
+        val order = Regex("""\bmodel\s*\.\s*(start|startPrepared|confirm|resume|startWorkJob|authorizeWorkJob)\s*\(""")
         assertEquals(emptyList<String>(), sources.filter { order.containsMatchIn(it.readText(Charsets.UTF_8)) }.map { it.name })
+    }
+
+    @Test fun theGeneralQueueIsNeitherStartedNorAuthorized() {
+        val call = Regex("""\.\s*(startWorkJob|authorizeWorkJob)\s*\(""")
+        assertEquals(emptyList<String>(), sources.filter { call.containsMatchIn(it.readText(Charsets.UTF_8)) }.map { it.name })
+        val card = source("PluginScreens.kt")
+        for (label in listOf("Empezar", "Autorizar", "INICIAR", "AUTORIZAR")) assertTrue(label, !card.contains("tr(\"$label\")"))
+        assertTrue(card.contains("model.cancelWorkJob(job.id)"))
+        assertTrue(card.contains("model.emergencyStopWork(w)"))
     }
 
     @Test fun thePreparedJobIsOnlyCreated() {

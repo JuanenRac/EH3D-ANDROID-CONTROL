@@ -30,11 +30,11 @@ data class TempLimits(val hotendC: Double, val bedC: Double, val chamberC: Doubl
 data class WorkJob(
     val id: String, val machine: String, val plugin: String, val name: String, val owner: String, val state: String, val percent: Int, val position: Int,
     val toolpathSha256: String = "", val authorizedHash: String = "", val authorizedBy: String = "",
-    /** Made from a program file of a phone: no phone may authorize or start it. */
+    /** Made from a program file of a phone, and said so on the screen. */
     val fromPhone: Boolean = false,
 )
 
-/** Where the authorization of a job stands: nobody authorised it, a person authorised the hash it has now, or the hash that was authorised is not the one it has now. */
+/** Where the authorization of a job stands (shown only: the phone never gives one): nobody authorised it, a person authorised the hash it has now, or the hash that was authorised is not the one it has now. */
 enum class JobAuth { None, Authorized, Stale }
 
 /** A switch of security of the server (`GET /auth/policy`, administrators only): its key, whether it is on and whether the value is as strict as recommended. */
@@ -50,9 +50,6 @@ object MachineSafety {
     /** The plugins that take a program file from a phone besides the 3D printers. */
     private val PHONE_FILE_PLUGINS: Set<String> = setOf("cnc", "laser")
 
-    /** The plugins whose queued job waits for a person to start it, and says so on the screen. */
-    private val MANUAL_START: Set<String> = setOf("printer3d")
-
     /** The values of `alarm` that say there is none. */
     private val NO_ALARM: Set<String> = setOf("", "none", "ok", "false", "0", "idle", "run")
 
@@ -67,9 +64,6 @@ object MachineSafety {
 
     /** The route that releases the latch of the plugin under `/work/machines/{id}/`, or null when the plugin does not latch. */
     fun releaseRoute(plugin: String): String? = RELEASE_ROUTES[plugin]
-
-    /** Whether a queued job of this plugin waits for a person: the app never starts a job by itself, and says so for these. */
-    fun needsManualStart(plugin: String): Boolean = plugin in MANUAL_START
 
     /** Whether the machine has only run against a simulator: the server says so in `detail` (`simulator_only`, `evidence`) and in the capabilities (`evidence`). Never shown as proven on hardware. */
     fun simulatorOnly(detail: JSONObject?, capabilities: JSONObject?): Boolean =
@@ -125,9 +119,6 @@ object MachineSafety {
         return jobs.filter { it.machine == machineId && it.state in rank }.sortedWith(compareBy<WorkJob>({ rank.getValue(it.state) }, { it.position }))
     }
 
-    /** Whether a person may start this job from the phone: an operator, only a job that waits in the queue, and never one that came from a phone. */
-    fun canStartJob(operator: Boolean, job: WorkJob): Boolean = operator && job.state == "queued" && !job.fromPhone
-
     /** Whether a program file of the phone is offered for this machine: an operator, a CNC or laser machine the server says takes one, and whose queue does not start by itself. */
     fun canSendFile(operator: Boolean, machine: WorkMachine): Boolean = operator && machine.phoneFile && !machine.autoStart && machine.plugin in PHONE_FILE_PLUGINS
 
@@ -140,12 +131,6 @@ object MachineSafety {
 
     /** The first characters of a hash, enough for a person to compare it with the one on the other screen. */
     fun shortHash(hash: String): String = if (hash.isEmpty()) "-" else hash.take(12)
-
-    /** Whether the button to authorize is offered: an operator, a job that waits, that has a hash and whose present hash is not authorized yet. The scope `jobs:authorize` is the server's to check. */
-    fun canAuthorize(operator: Boolean, job: WorkJob): Boolean = operator && job.state == "queued" && !job.fromPhone && job.toolpathSha256.isNotEmpty() && authOf(job) != JobAuth.Authorized
-
-    /** The refusals that say the hash the person saw is not the one the server has (or that none was authorised): the job is read again and shown with its present hash. */
-    fun needsReview(code: String): Boolean = code == "stale_authorization" || code == "authorization_required"
 
     /** Whether a person may cancel this job from the phone: an operator, and only a job that has not finished. */
     fun canCancelJob(operator: Boolean, job: WorkJob): Boolean = operator && (job.state == "queued" || job.state == "paused")

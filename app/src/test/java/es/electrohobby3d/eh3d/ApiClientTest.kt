@@ -416,7 +416,6 @@ class ApiClientTest {
                 val error = assertThrows(ApiException::class.java) { runBlocking { Eh3dApi(origin, "t").startWorkJob("w-2", "H1") } }
                 assertEquals(409, error.status)
                 assertEquals(code, error.code)
-                assertTrue(es.electrohobby3d.eh3d.model.MachineSafety.needsReview(error.code))
                 assertEquals("a refused start is sent once", 1, seen.size)
             }
         }
