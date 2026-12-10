@@ -2,4 +2,4 @@
 // document. Written by tools/sync_settings_contract.py --write and checked by --check and by the tests; do not edit by hand. GPL-3.0-or-later.
 package es.electrohobby3d.eh3d.model
 
-const val CONTRACT_COPY_HASH = "b486d4f6fffa66244bfcd365e3dedfb857168899fcbf311abffa2f41f3085e04"
+const val CONTRACT_COPY_HASH = "4494d3660557ac886c9a5f6f2ff316f219a13d9380a74fdb236fb8aefa23cd2a"
