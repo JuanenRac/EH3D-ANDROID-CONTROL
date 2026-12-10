@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
-import es.electrohobby3d.eh3d.model.answersWithResume
 import es.electrohobby3d.eh3d.model.heldWithHeadClear
 import es.electrohobby3d.eh3d.model.HeadStatus
 import es.electrohobby3d.eh3d.model.Job
@@ -108,7 +107,6 @@ fun JobViewer(job: Job, itemsDone: Int, itemsTotal: Int, live: Boolean) {
 
 @Composable
 fun MachinePage(model: Eh3dViewModel, id: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val machine = model.fleet.machine(id)
     var askStop by remember { mutableStateOf(false) }
     if (machine == null) {
@@ -141,8 +139,8 @@ fun MachinePage(model: Eh3dViewModel, id: String) {
                     Card(accent = Forge.Orange) {
                         Title(tr("La máquina espera"))
                         Text(pauseText(p, active.kind), color = Forge.Text)
-                        if (answersWithResume(active.kind, p)) Button({ context.withPhoneLock(model) { model.resume(active.id, p.question) } }, enabled = model.canOrder) { Text(tr("Reanudar")) }
-                        else Button({ context.withPhoneLock(model) { model.confirm(active.id, p.question) } }, enabled = model.canOrder) { Text(tr("Confirmar")) }
+                        // no phone answers the question of a machine: the server refuses it
+                        Text(tr("Responda en Studio o en el panel de la máquina: desde el móvil no se puede reanudar ni confirmar. Desde el móvil sí se puede parar, pausar y cancelar."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -175,7 +173,7 @@ fun MachinePage(model: Eh3dViewModel, id: String) {
             item {
                 Card {
                     Text(tr("La máquina está libre."), color = Forge.Text)
-                    Text(tr("Los trabajos que están listos se arrancan desde la pestaña Trabajos."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Los trabajos retenidos se inician en Studio o en el panel de la máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                     Button({ model.openPrepare(id) }, enabled = model.canOperate) { Text(tr("Preparar trabajo")) }
                 }
             }
@@ -268,10 +266,8 @@ fun JobsPage(model: Eh3dViewModel) {
 
 @Composable
 fun JobPage(model: Eh3dViewModel, id: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val job = model.job?.takeIf { it.summary.id == id }
     var askStop by remember { mutableStateOf(false) }
-    var askStart by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton({ model.back() }) { Text("‹ " + tr("Volver")) }
@@ -304,35 +300,26 @@ fun JobPage(model: Eh3dViewModel, id: String) {
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (s.state == "ready") Button({ askStart = true }, enabled = model.canOrder) { Text(tr("Empezar")) }
                     if (JobStates.active(s.state)) Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR")) }
                     if (s.state == "running") OutlinedButton({ model.pause(s.id) }, enabled = model.canOperate) { Text(tr("Pausar")) }
-                    if (s.state == "waiting_operator" && answersWithResume(s.kind, s.pause)) Button({ context.withPhoneLock(model) { model.resume(s.id, s.pause?.question) } }, enabled = model.canOrder) { Text(tr("Reanudar")) }
-                    else if (s.state == "waiting_operator") Button({ context.withPhoneLock(model) { model.confirm(s.id, s.pause?.question) } }, enabled = model.canOrder) { Text(tr("Confirmar")) }
                     if (JobStates.canGoOn(s.state)) OutlinedButton({ model.goOn(s) }, enabled = model.canOrder) { Text(tr("Seguir desde donde se detuvo")) }
                     if (!JobStates.active(s.state)) OutlinedButton({ askDelete = true }, enabled = model.canOperate) { Text(tr("Borrar")) }
                 }
                 s.pause?.let { Text(pauseText(it, s.kind), color = Forge.Orange) }
+                if (s.state == "waiting_operator") Text(tr("Responda en Studio o en el panel de la máquina: desde el móvil no se puede reanudar ni confirmar. Desde el móvil sí se puede parar, pausar y cancelar."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                 if (s.state == "running" && s.kind != "gcode") Text(tr("Al pausar, el trabajo se para al terminar el agujero o la trayectoria en curso."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (job.view.cutterApplied) Text(tr("Las trayectorias mostradas están desplazadas el radio de la fresa: este es el camino que se corta."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 job.view.warnings.forEach { Text(warningText(it), color = Forge.Orange, style = MaterialTheme.typography.bodySmall) }
                 model.resumeRefused?.let { (id, reason) -> if (id == s.id) Text(trf("El servidor no continúa este trabajo por sí solo: %s. Deje la máquina en condiciones, prepare de nuevo el trabajo e indique por dónde empezar.", reason), color = Forge.Danger) }
-                if (JobStates.canGoOn(s.state)) Text(tr("El servidor guardó lo que se pidió: se crea un trabajo nuevo que deja fuera lo ya hecho, sin elegir el archivo otra vez. Espera a que lo empiece y nada se mueve solo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                if (JobStates.canGoOn(s.state)) Text(tr("El servidor guardó lo que se pidió: se crea un trabajo nuevo que deja fuera lo ya hecho, sin elegir el archivo otra vez. Queda retenido y nada se mueve solo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (s.resumedFrom.isNotBlank()) Text(trf("Continúa el trabajo %s", s.resumedFrom), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (s.startedBy.isNotBlank()) Text(trf("Lanzado por %s", s.startedBy), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (s.stoppedBy.isNotBlank()) Text(trf("Detenido por %s", s.stoppedBy), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
-                if (s.state == "ready") Text(tr("Un trabajo nunca arranca solo: pulse Empezar con la máquina preparada."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                if (s.state == "ready") Text(tr("Desde el móvil no se puede iniciar. El trabajo queda retenido hasta que se inicie en Studio o en el panel de la máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
     if (askStop) StopDialog(trf("Se cancelará %s.", job?.summary?.name.orEmpty()), model.offline, onConfirm = { askStop = false; model.cancel(id) }, onDismiss = { askStop = false })
-    // starting asks the same question here as from Prepare: a touch by mistake must not set the machine going
-    if (askStart && model.confirmStart && job != null && job.view.kind.isNotEmpty()) StartSummaryDialog(listOf(job.view), onStart = { askStart = false; model.start(id) }, onCancel = { askStart = false })
-    else if (askStart) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { askStart = false }, containerColor = Forge.Panel, title = { Text(tr("Empezar el trabajo")) },
-        text = { Text(tr("Compruebe que la máquina está preparada y despejada. El trabajo empieza ahora.")) },
-        confirmButton = { Button({ askStart = false; model.start(id) }) { Text(tr("Empezar")) } }, dismissButton = { TextButton({ askStart = false }) { Text(tr("Cancelar")) } },
-    )
     if (askDelete) androidx.compose.material3.AlertDialog(
         onDismissRequest = { askDelete = false }, containerColor = Forge.Panel, title = { Text(tr("Borrar el trabajo")) }, text = { Text(tr("No se puede deshacer.")) },
         confirmButton = { Button({ askDelete = false; model.delete(id) }) { Text(tr("Borrar")) } }, dismissButton = { TextButton({ askDelete = false }) { Text(tr("Cancelar")) } },

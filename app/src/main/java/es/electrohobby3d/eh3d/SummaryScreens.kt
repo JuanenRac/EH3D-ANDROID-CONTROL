@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// EH3D-ANDROID-CONTROL - the texts and the dialog of the summary shown before a job starts, and the texts that say how the link to the server is and what became of a stop.
+// EH3D-ANDROID-CONTROL - the texts and the dialog of the summary shown before a job is sent, and the texts that say how the link to the server is and what became of a stop.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
@@ -92,18 +92,18 @@ private fun SummaryFacts(view: JobView) {
 
 private fun plainMm(v: Double): String = es.electrohobby3d.eh3d.model.plain(v)
 
-/** The summary before a job starts, with the button that starts it and the one that cancels. [views] are one or two (a drilling and a routing pair). */
+/** The summary before a job is sent, with the button that sends it held and the one that cancels. [views] are one or two (a drilling and a routing pair). */
 @Composable
-fun StartSummaryDialog(views: List<JobView>, onStart: () -> Unit, onCancel: () -> Unit) {
+fun SendSummaryDialog(views: List<JobView>, onSend: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
-        onDismissRequest = onCancel, containerColor = Forge.Panel, title = { Text(tr("Revise antes de empezar")) },
+        onDismissRequest = onCancel, containerColor = Forge.Panel, title = { Text(tr("Revise antes de enviar")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 views.forEach { SummaryFacts(it) }
-                Text(tr("Compruebe que la máquina está preparada y despejada. El trabajo empieza ahora."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Desde el móvil no se puede iniciar. El trabajo queda retenido hasta que se inicie en Studio o en el panel de la máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { Button(onStart) { Text(tr("Empezar")) } },
+        confirmButton = { Button(onSend) { Text(tr("Enviar retenido")) } },
         dismissButton = { TextButton(onCancel) { Text(tr("Cancelar")) } },
     )
 }

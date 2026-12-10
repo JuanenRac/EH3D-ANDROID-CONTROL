@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // EH3D-ANDROID-CONTROL - the page that prepares a job: what to do (drilling, routing, both or a free G-code program), the file from the phone, its tools with their count, the ones switched off,
-// the tool to start at, and the start. Nothing starts until the person confirms.
+// the tool to start at, and the button that sends it held. Nothing is started from the phone: that is done in Studio or on the panel of the machine.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -73,7 +72,7 @@ fun prepareReady(p: PrepareUi): Boolean {
 fun PreparePage(model: Eh3dViewModel, machineId: String) {
     val machine = model.fleet.machine(machineId)
     val p = model.prepare
-    var askStart by remember { mutableStateOf(false) }
+    var askSend by remember { mutableStateOf(false) }
     val connection = machine?.connection.orEmpty()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -88,7 +87,7 @@ fun PreparePage(model: Eh3dViewModel, machineId: String) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Prepare.works(connection).forEach { w -> FilterChip(p.work == w, { model.setWork(w) }, { Text(workName(w)) }) }
                 }
-                if (p.work == Work.Both) Text(tr("Son dos trabajos, uno detrás de otro: el taladrado se pone en marcha y el fresado queda listo para arrancarlo cuando termine."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                if (p.work == Work.Both) Text(tr("Son dos trabajos, uno detrás de otro: los dos quedan retenidos y se inician en Studio o en el panel de la máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (connection == "node") Text(tr("Esta máquina solo admite taladrado y fresado."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (connection == "grbl") Text(tr("Esta máquina es un controlador GRBL: solo admite G-code."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             }
@@ -97,18 +96,12 @@ fun PreparePage(model: Eh3dViewModel, machineId: String) {
         if (p.work == Work.Route || p.work == Work.Both) item { SideCard(model, machineId, Side.Route, p.route) }
         if (p.work == Work.Gcode) item { GcodeCard(model, machineId, p) }
         item {
-            Button({ askStart = true }, enabled = model.canOrder && prepareReady(p), modifier = Modifier.fillMaxWidth()) { Text(if (p.busy) tr("Preparando…") else tr("Empezar")) }
-            Text(tr("Un trabajo nunca arranca solo: se pone en marcha cuando usted lo confirma."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Button({ if (model.confirmStart) askSend = true else model.sendPrepared(machineId) }, enabled = model.canOrder && prepareReady(p), modifier = Modifier.fillMaxWidth()) { Text(if (p.busy) tr("Enviando…") else tr("Enviar retenido")) }
+            Text(tr("Desde el móvil no se puede iniciar. El trabajo queda retenido hasta que se inicie en Studio o en el panel de la máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
     }
     val planned = when (p.work) { Work.Gcode -> listOfNotNull(p.gcodeView); Work.Drill -> listOfNotNull(p.drill.view); Work.Route -> listOfNotNull(p.route.view); else -> listOfNotNull(p.drill.view, p.route.view) }
-    if (askStart && model.confirmStart && planned.isNotEmpty()) StartSummaryDialog(planned, onStart = { askStart = false; model.startPrepared(machineId) }, onCancel = { askStart = false })
-    else if (askStart) AlertDialog(
-        onDismissRequest = { askStart = false }, containerColor = Forge.Panel, title = { Text(tr("Empezar el trabajo")) },
-        text = { Text(tr("Compruebe que la máquina está preparada y despejada. El trabajo empieza ahora.")) },
-        confirmButton = { Button({ askStart = false; model.startPrepared(machineId) }) { Text(tr("Empezar")) } },
-        dismissButton = { TextButton({ askStart = false }) { Text(tr("Cancelar")) } },
-    )
+    if (askSend && planned.isNotEmpty()) SendSummaryDialog(planned, onSend = { askSend = false; model.sendPrepared(machineId) }, onCancel = { askSend = false })
 }
 
 @Composable

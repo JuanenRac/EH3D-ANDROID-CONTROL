@@ -684,8 +684,6 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun unanswered(): String = tr("El servidor no respondió: la orden puede haber llegado y la máquina puede estar moviéndose. Mire la máquina antes de repetirla.")
 
-    fun start(id: String) = order("start $id") { api.start(id) }
-    fun confirm(id: String, question: String? = null) = order("answer $id") { api.confirm(id, question) }
     fun cancel(id: String) = stopping(job?.summary?.takeIf { it.id == id }?.machine) { api.cancel(id) }
     fun delete(id: String) = act { api.delete(id); if (page is Page.JobPage) back() }
 
@@ -715,7 +713,6 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun pause(id: String) = act { api.pause(id) }
-    fun resume(id: String, question: String? = null) = order("answer $id") { api.resume(id, question) }
 
     /** Goes on from a job that failed or was cancelled: the server made a new job from the request it kept (no file is asked for again), and it waits ready for a person to start it. */
     fun goOn(summary: JobSummary) {
@@ -727,7 +724,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val next = api.resumeFrom(summary.id)
                 taken = true
-                message = tr("Se creó un trabajo nuevo a partir de este. Empiécelo cuando la máquina esté lista.")
+                message = tr("Se creó un trabajo nuevo a partir de este. Queda retenido: inícielo en Studio o en el panel de la máquina.")
                 refresh()
                 open(Page.JobPage(next.summary.id))
             } catch (error: ApiException) {
@@ -992,38 +989,32 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Creates the job (or the two of a drilling and routing pair) with the tools switched off and the tool to start at, and starts the first one. The second stays ready: a job never starts by itself. */
-    fun startPrepared(machineId: String) {
+    /** Creates the job (or the two of a drilling and routing pair) with the tools switched off and the tool to start at, and leaves it held. A phone never starts a job, answers its question or resumes it (the server refuses it): that is done in Studio or on the panel of the machine. */
+    fun sendPrepared(machineId: String) {
         val p = prepare
         if (p.busy) return
+        prepare = p.copy(busy = true)
         viewModelScope.launch {
-            prepare = prepare.copy(busy = true)
             var made = 0
-            var starting = false
             try {
-                val jobs = mutableListOf<Job>()
                 if (p.work == Work.Gcode) {
                     val job = api.createJob(machineId, Prepare.gcodeBody(Prepare.jobName(p.gcodeName), p.gcode, p.skip, p.restoreOutputs))
                     gcodeSources[job.summary.id] = p.gcodeName to p.gcode
-                    jobs += job
                     made++
                 } else {
                     val sides = when (p.work) { Work.Drill -> listOf(Side.Drill); Work.Route -> listOf(Side.Route); else -> listOf(Side.Drill, Side.Route) }
                     for (side in sides) {
                         val st = p.side(side)
                         val skipTools = Prepare.skipTools(st.view?.let { Prepare.toolOrder(it) }.orEmpty(), st.off, st.startAt)
-                        jobs += api.createJob(machineId, Prepare.fileBody(side, Prepare.jobName(st.fileName), st.text, st.tableText, skipTools, drillFormat))
+                        api.createJob(machineId, Prepare.fileBody(side, Prepare.jobName(st.fileName), st.text, st.tableText, skipTools, drillFormat))
                         made++
                     }
                 }
-                starting = true
-                api.start(jobs.first().summary.id)
-                message = if (jobs.size > 1) tr("El primer trabajo está en marcha. El segundo queda listo: arránquelo desde la pestaña Trabajos cuando termine.") else null
+                message = if (made > 1) tr("Los dos trabajos están retenidos en la cola. Solo se pueden iniciar en Studio o en el panel de la máquina.") else tr("El trabajo está retenido en la cola. Solo se puede iniciar en Studio o en el panel de la máquina.")
                 if (page is Page.Prepare) back()
                 refresh()
             } catch (error: ApiException) {
                 if (error.unauthorized) signOutQuietly()
-                else if (starting && mayHaveArrived(error.status, error.neverSent)) message = unanswered()
                 else message = prepareError(error) + if (made > 0) " " + tr("Lo que ya se creó queda listo en la pestaña Trabajos.") else ""
             } finally { prepare = prepare.copy(busy = false) }
         }
