@@ -18,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.io.File
 
 /** The guards of the phone: the cap on the answers of the server, the pins of a secure server, the touches through an overlay, the phone's lock and what a notice shows on the locked screen. */
 class PhoneGuardsTest {
@@ -107,6 +108,39 @@ class PhoneGuardsTest {
             ObscuredTouchPolicy.clearStopZone(key)
         }
         assertTrue(ObscuredTouchPolicy.dropsOutsideStop(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED, true, 50f, 30f))
+    }
+
+    @Test fun theWindowOfADialogKeepsItsVerdictForTheWholeGesture() {
+        val covered = android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED
+        val filter = ObscuredTouchPolicy.GestureFilter()
+        // covered at the first touch: the whole gesture is dropped, even if the cover goes away in the middle
+        assertTrue(filter.shouldDrop(0, covered, true, 500f, 300f))
+        assertTrue(filter.shouldDrop(2, 0, true, 500f, 300f))
+        assertTrue(filter.shouldDrop(1, 0, true, 500f, 300f))
+        // the next gesture is judged again
+        assertFalse(filter.shouldDrop(0, 0, true, 500f, 300f))
+        assertFalse(filter.shouldDrop(2, covered, true, 500f, 300f))
+        assertFalse(filter.shouldDrop(3, covered, true, 500f, 300f))
+        // protection off: nothing is dropped
+        assertFalse(filter.shouldDrop(0, covered, false, 500f, 300f))
+        assertFalse(filter.shouldDrop(1, covered, false, 500f, 300f))
+    }
+
+    @Test fun everyDialogOfTheAppExceptTheStopQuestionIsGuardedAgainstOverlays() {
+        val dir = File("src/main/java/es/electrohobby3d/eh3d")
+        val open = Regex("""AlertDialog\(""")
+        var found = 0
+        for (file in dir.listFiles { f -> f.name.endsWith(".kt") }!!) {
+            val text = file.readText(Charsets.UTF_8)
+            for (match in open.findAll(text)) {
+                found++
+                // the title of every dialog starts with the guard, except the STOP question, which is never dropped
+                val window = text.substring(match.range.first, minOf(text.length, match.range.first + 400))
+                val isStop = file.name == "HomeScreens.kt" && window.contains("PARADA DE EMERGENCIA\"")
+                if (!isStop) assertTrue("${file.name} has a dialog without ObscuredDialogGuard", window.contains("ObscuredDialogGuard()"))
+            }
+        }
+        assertEquals(7, found)
     }
 
     @Test fun thePhonesLockIsAskedByDefaultOnlyWhenThePhoneHasOne() {

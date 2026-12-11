@@ -37,7 +37,7 @@ fun ServerUpdateNotice(model: Eh3dViewModel, updates: AppUpdateViewModel) {
     if (offer == null || closed) return
     AlertDialog(
         onDismissRequest = { closed = true },
-        title = { Text(tr("Actualización desde su servidor")) },
+        title = { ObscuredDialogGuard(); Text(tr("Actualización desde su servidor")) },
         text = { Text(trf("Su servidor tiene una versión nueva de la app: %s", offer.version)) },
         confirmButton = { Button({ closed = true; updates.installFromServer(model.serverClient, offer); model.tab(Page.More) }) { Text(tr("Descargar e instalar")) } },
         dismissButton = { TextButton({ closed = true }) { Text(tr("Ahora no")) } },

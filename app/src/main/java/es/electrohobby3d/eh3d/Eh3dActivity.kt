@@ -65,7 +65,7 @@ class Eh3dActivity : ComponentActivity() {
         setContent {
             // from Android 12 the overlays of other apps are hidden while this window is in front, as long as the protection is on
             androidx.compose.runtime.LaunchedEffect(model.filterObscured) { if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(model.filterObscured) }
-            Eh3dTheme { Root(model) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalFilterObscured provides model.filterObscured) { Eh3dTheme { Root(model) } }
         }
     }
 
