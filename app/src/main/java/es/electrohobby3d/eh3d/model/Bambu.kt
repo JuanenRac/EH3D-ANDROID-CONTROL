@@ -45,3 +45,18 @@ data class BambuOrders(val lightFan: Boolean = false, val temperature: Boolean =
         fun printBody(action: String): String = JSONObject().put("action", action).put("confirm", true).toString()
     }
 }
+
+/**
+ * The certificate of a Bambu printer that the server remembers (switch `bambu_remember_certificate`): the machine says `detail.access.certificate_remembered: true` only when there is one to forget.
+ * Forgetting it is `POST /work/machines/{id}/bambu/forget-certificate` with `confirm: true`, for an administrator; the next certificate the printer shows is then remembered instead.
+ */
+object BambuCertificate {
+    /** True only when the server says it keeps a certificate of this printer; anything else (no `access`, another kind, false) is false. */
+    fun remembered(detail: JSONObject?): Boolean = detail?.optJSONObject("access")?.opt("certificate_remembered") == true
+
+    fun forgetBody(): String = JSONObject().put("confirm", true).toString()
+
+    /** False only when the server answered that it had no certificate to forget (`forgotten: false`); an answer that is not understood counts as forgotten, the order was accepted. */
+    fun wasForgotten(answer: String): Boolean =
+        try { JSONObject(answer).opt("forgotten") != false } catch (e: org.json.JSONException) { true }
+}

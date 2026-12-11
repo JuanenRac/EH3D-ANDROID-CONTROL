@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **An administrator can make the server forget the certificate of a Bambu printer (security; not compiled, not tried on a phone or a printer):** when a Bambu machine says the server remembers its certificate, its card says so and an administrator has a button "Forget the certificate", asked twice and after the lock of the phone, that calls `POST /work/machines/{id}/bambu/forget-certificate`; anyone else is told that only an administrator can. The answer says whether there was a certificate to forget. The refusal `bambu_certificate_changed` keeps its sentence in the eight languages, which names the administrator, and 8 new phrases are in the seven tables (translations not reviewed by a native speaker). 5 new tests.
+- **The position of a CNC machine can be read from the phone, read only (not compiled, not tried on a phone or a machine):** the card of a CNC machine has a button that reads where it is (`GET /work/machines/{id}/position`): its state, the coordinates of the machine and of the work, the spindle and the overrides; what the machine did not say shows a dash, never zero. Nothing is read by itself and nothing can be moved from there. 8 new phrases in the seven tables and 5 new tests.
+
 ## [0.2.6] - A new version of the app from your own server, no job started from the phone and pairing by QR code (not tried on a phone)
 
 - **This version is not yet built or packaged:** the app compiled and 589 of 590 tests passed; the one that failed is corrected but not run again, and lint, the release APK and its signature are still to be done. The change of the emergency stop of a laser came after and has not been compiled.

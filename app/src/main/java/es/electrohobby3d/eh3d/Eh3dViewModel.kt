@@ -17,6 +17,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import es.electrohobby3d.eh3d.model.isTextProgram
 import es.electrohobby3d.eh3d.model.AuthSession
+import es.electrohobby3d.eh3d.model.BambuCertificate
+import es.electrohobby3d.eh3d.model.CncPosition
 import es.electrohobby3d.eh3d.model.Candidate
 import es.electrohobby3d.eh3d.model.ConnectionSettings
 import es.electrohobby3d.eh3d.model.Fleet
@@ -513,6 +515,28 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun releaseWork(machine: WorkMachine) = act { if (api.releaseWork(machine)) message = tr("Se ha soltado el enclavamiento.") }
 
     fun cancelWorkJob(id: String) = act { api.cancelWorkJob(id) }
+
+    /** The last position read of each CNC machine, by id of the machine; read only and only when the person asks (nothing is polled). */
+    var positions by mutableStateOf(emptyMap<String, CncPosition>()); private set
+
+    /** Reads where a CNC machine is. An answer that is not a position says so; a login that ended signs out. */
+    fun readPosition(machine: WorkMachine) {
+        viewModelScope.launch {
+            try {
+                val read = CncPosition.parse(api.cncPosition(machine.id))
+                if (read == null) message = tr("El servidor no ha dado la posición de la máquina.") else positions = positions + (machine.id to read)
+            } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
+        }
+    }
+
+    /** Makes the server forget the certificate it remembered for a Bambu printer: an administrator only, sent once, and the screen has asked twice. */
+    fun bambuForgetCertificate(machine: WorkMachine) {
+        if (!canAdmin) return
+        order("bambu ${machine.id} forget-certificate") {
+            val forgotten = BambuCertificate.wasForgotten(api.bambuForgetCertificate(machine.id))
+            message = if (forgotten) tr("El certificado se ha olvidado.") else tr("El servidor no tenía ningún certificado que olvidar.")
+        }
+    }
 
     /** Reads the switches of security of the server that the app explains; only an administrator is allowed to, and a server that does not have them shows none. */
     fun loadSwitches() {

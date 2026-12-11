@@ -625,5 +625,21 @@
  "Su servidor tiene una versión nueva de la app: %s": "サーバーに新しいバージョンのアプリがあります: %s",
  "Ahora no": "今はしない",
  "Buscar en el servidor": "サーバーを確認",
- "Su servidor no tiene una versión más nueva.": "サーバーに新しいバージョンはありません。"
+ "Su servidor no tiene una versión más nueva.": "サーバーに新しいバージョンはありません。",
+ "El servidor recuerda el certificado de esta impresora y rechaza cualquier otro. Olvídalo solo si has cambiado o restablecido la impresora a propósito: se confiará en el siguiente certificado que muestre.": "サーバーはこのプリンターの証明書を記憶し、他の証明書は拒否します。プリンターを意図して交換または初期化した場合にのみ消去してください。次に提示される証明書が信頼されます。",
+ "El servidor recuerda el certificado de esta impresora. Solo un administrador puede hacer que lo olvide.": "サーバーはこのプリンターの証明書を記憶しています。消去できるのは管理者だけです。",
+ "Olvidar el certificado": "証明書を消去",
+ "El certificado se ha olvidado.": "証明書を消去しました。",
+ "El servidor no tenía ningún certificado que olvidar.": "消去する証明書はサーバーにありませんでした。",
+ "¿Olvidar el certificado de esta impresora? Se confiará en el siguiente que muestre.": "このプリンターの証明書を消去しますか？次に提示される証明書が信頼されます。",
+ "OLVIDAR": "消去",
+ "No olvidar": "保持",
+ "Ver la posición": "位置を表示",
+ "Ocultar la posición": "位置を隠す",
+ "Máquina": "機械座標",
+ "Pieza": "ワーク座標",
+ "Husillo %s rpm": "主軸 %s rpm",
+ "avance %s, rápido %s, husillo %s": "送り %s、早送り %s、主軸 %s",
+ "Actualizar la posición": "位置を更新",
+ "El servidor no ha dado la posición de la máquina.": "サーバーはマシンの位置を返しませんでした。"
 }

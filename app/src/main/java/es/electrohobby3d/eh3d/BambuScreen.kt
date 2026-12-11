@@ -30,6 +30,32 @@ import es.electrohobby3d.eh3d.model.WorkMachine
 private data class BambuAsk(val question: String, val name: String, val body: String)
 
 /**
+ * The certificate of a Bambu printer that the server remembers, shown only when the machine says there is one. Only an administrator can make the server forget it, after being asked twice and
+ * after the lock of the phone; whoever else sees only why the server refuses a printer that shows another certificate.
+ */
+@Composable
+fun BambuCertificateBlock(w: WorkMachine, model: Eh3dViewModel) {
+    if (!w.certificateRemembered) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var asking by remember { mutableStateOf(false) }
+    if (!model.canAdmin) {
+        Text(tr("El servidor recuerda el certificado de esta impresora. Solo un administrador puede hacer que lo olvide."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    Text(
+        tr("El servidor recuerda el certificado de esta impresora y rechaza cualquier otro. Olvídalo solo si has cambiado o restablecido la impresora a propósito: se confiará en el siguiente certificado que muestre."),
+        color = Forge.Dim, style = MaterialTheme.typography.bodySmall,
+    )
+    OutlinedButton({ asking = true }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(tr("Olvidar el certificado")) }
+    if (asking) {
+        AskAgain(
+            tr("Olvidar el certificado"), tr("¿Olvidar el certificado de esta impresora? Se confiará en el siguiente que muestre."), tr("OLVIDAR"), tr("No olvidar"), true,
+            onConfirm = { asking = false; context.withPhoneLock(model) { model.bambuForgetCertificate(w) } }, onDismiss = { asking = false },
+        )
+    }
+}
+
+/**
  * The orders of a Bambu printer, for an operator: only the groups the server opens are drawn, and heating, pause and stop are asked twice. The server gives them only to its simulated printer so far.
  */
 @Composable
