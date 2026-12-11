@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.6] - A new version of the app from your own server, no job started from the phone and pairing by QR code (not tried on a phone)
+
 - **The tests count the 135 settings of the contract of the server.**
 - **A new version of the app from your own server, with no GitHub (security; tried with the tests only, not on a phone):** when it is opened the app asks the server you are signed in to whether it has a newer version and says so; nothing is downloaded or installed unless you accept. The download is checked (size, SHA-256, version code higher than the installed one and signed with the same key) before the installer of Android is opened, and an older version is never offered. The question on opening is a switch of the More page (on by default); the server offers a version only while its switch `app_update_offer` is on. The update from GitHub is unchanged. The copies of the settings contract and of the error codes of the server are up to date.
 - **The remembered certificate of a Bambu printer:** the new switch of the server `bambu_remember_certificate` (off by default) is in the settings page and the new refusal `bambu_certificate_changed` has its sentence in the eight languages (translations not reviewed by a native speaker). Forgetting the certificate is a route of the server with no button here yet.
