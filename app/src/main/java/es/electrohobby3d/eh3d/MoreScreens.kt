@@ -71,6 +71,16 @@ fun MorePage(model: Eh3dViewModel) {
         PairingCard(model)
         HoldSettingsCard(model)
         Card {
+            Title(tr("Actualización desde su servidor"))
+            Text(trf("Versión instalada: %s", BuildConfig.VERSION_NAME), color = Forge.Text)
+            ServerUpdateBlock(model, updates)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Preguntar al abrir si su servidor tiene una versión nueva"), Modifier.weight(1f), color = Forge.Text)
+                Switch(model.checkServerApp, { model.chooseCheckServerApp(it) })
+            }
+            Text(tr("Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer)."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        }
+        Card {
             Title(tr("Actualización desde GitHub"))
             Text(trf("Versión instalada: %s", BuildConfig.VERSION_NAME), color = Forge.Text)
             UpdateBlock(state, updates)

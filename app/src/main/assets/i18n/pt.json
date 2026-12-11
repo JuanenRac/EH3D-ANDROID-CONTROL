@@ -614,5 +614,15 @@
  "Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar.": "Ativado por predefinição: o que o trabalho faz, quanto demora, até onde chegam os eixos e o que parece mal, com um botão para o enviar. Desativado: é enviado sem perguntar.",
  "Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre.": "Ativado por predefinição. Outra aplicação não pode premir por si as ordens Bambu tapando o ecrã; os botões de paragem funcionam sempre.",
  "Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu": "Pedir o bloqueio do telemóvel (PIN, padrão ou palavra-passe) antes das ordens Bambu",
- "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Pedir o desbloqueio do iPhone (código, ou Face ID / Touch ID se os usar) antes das ordens Bambu"
+ "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Pedir o desbloqueio do iPhone (código, ou Face ID / Touch ID se os usar) antes das ordens Bambu",
+ "El APK descargado no es la versión que anunció el servidor.": "O APK descarregado não é a versão que o servidor anunciou.",
+ "El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala.": "O ficheiro descarregado não coincide com o SHA-256 dado pelo servidor: não é instalado.",
+ "No se pudo preguntar a su servidor por la app: %s": "Não foi possível perguntar ao seu servidor pela aplicação: %s",
+ "Actualización desde su servidor": "Atualização a partir do seu servidor",
+ "Preguntar al abrir si su servidor tiene una versión nueva": "Perguntar ao abrir se o seu servidor tem uma versão nova",
+ "Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer).": "Ligado por predefinição. Apenas avisa: nada é descarregado nem instalado sem a sua aceitação. O servidor tem de a disponibilizar (interruptor app_update_offer).",
+ "Su servidor tiene una versión nueva de la app: %s": "O seu servidor tem uma versão nova da aplicação: %s",
+ "Ahora no": "Agora não",
+ "Buscar en el servidor": "Procurar no servidor",
+ "Su servidor no tiene una versión más nueva.": "O seu servidor não tem uma versão mais recente."
 }

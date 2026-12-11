@@ -614,5 +614,15 @@
  "Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar.": "Activé par défaut : ce que fait le travail, sa durée, jusqu'où vont les axes et ce qui semble anormal, avec un bouton pour l'envoyer. Désactivé : il est envoyé sans demander.",
  "Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre.": "Activé par défaut. Une autre appli ne peut pas envoyer à votre place les ordres Bambu en couvrant l'écran ; les boutons d'arrêt fonctionnent toujours.",
  "Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu": "Demander le verrouillage du téléphone (code PIN, schéma ou mot de passe) avant les ordres Bambu",
- "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Demander le déverrouillage de l'iPhone (code, ou Face ID / Touch ID si vous les utilisez) avant les ordres Bambu"
+ "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Demander le déverrouillage de l'iPhone (code, ou Face ID / Touch ID si vous les utilisez) avant les ordres Bambu",
+ "El APK descargado no es la versión que anunció el servidor.": "L'APK téléchargé n'est pas la version annoncée par le serveur.",
+ "El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala.": "Le fichier téléchargé ne correspond pas au SHA-256 donné par le serveur : il n'est pas installé.",
+ "No se pudo preguntar a su servidor por la app: %s": "Impossible d'interroger votre serveur sur l'application : %s",
+ "Actualización desde su servidor": "Mise à jour depuis votre serveur",
+ "Preguntar al abrir si su servidor tiene una versión nueva": "Demander à l'ouverture si votre serveur a une nouvelle version",
+ "Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer).": "Activé par défaut. Il ne fait que prévenir : rien n'est téléchargé ni installé sans votre accord. Le serveur doit la proposer (interrupteur app_update_offer).",
+ "Su servidor tiene una versión nueva de la app: %s": "Votre serveur a une nouvelle version de l'application : %s",
+ "Ahora no": "Pas maintenant",
+ "Buscar en el servidor": "Chercher sur le serveur",
+ "Su servidor no tiene una versión más nueva.": "Votre serveur n'a pas de version plus récente."
 }

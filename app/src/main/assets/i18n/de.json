@@ -614,5 +614,15 @@
  "Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar.": "Standardmäßig an: was der Auftrag tut, wie lange er dauert, wie weit die Achsen fahren und was falsch aussieht, mit einem Knopf zum Senden. Aus: Er wird ohne Nachfrage gesendet.",
  "Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre.": "Standardmäßig an. Eine andere App kann die Bambu-Befehle nicht für Sie drücken, indem sie den Bildschirm verdeckt; die Stopp-Knöpfe funktionieren immer.",
  "Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu": "Vor den Bambu-Befehlen die Telefonsperre (PIN, Muster oder Passwort) abfragen",
- "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Vor den Bambu-Befehlen das Entsperren des iPhones verlangen (Code oder Face ID / Touch ID, falls genutzt)"
+ "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Vor den Bambu-Befehlen das Entsperren des iPhones verlangen (Code oder Face ID / Touch ID, falls genutzt)",
+ "El APK descargado no es la versión que anunció el servidor.": "Die geladene APK ist nicht die Version, die der Server angekündigt hat.",
+ "El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala.": "Die geladene Datei passt nicht zum SHA-256 des Servers: sie wird nicht installiert.",
+ "No se pudo preguntar a su servidor por la app: %s": "Ihr Server konnte nicht nach der App gefragt werden: %s",
+ "Actualización desde su servidor": "Aktualisierung von Ihrem Server",
+ "Preguntar al abrir si su servidor tiene una versión nueva": "Beim Öffnen fragen, ob Ihr Server eine neue Version hat",
+ "Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer).": "Standardmäßig an. Es wird nur Bescheid gesagt: ohne Ihre Zustimmung wird nichts geladen oder installiert. Der Server muss sie anbieten (Schalter app_update_offer).",
+ "Su servidor tiene una versión nueva de la app: %s": "Ihr Server hat eine neue Version der App: %s",
+ "Ahora no": "Jetzt nicht",
+ "Buscar en el servidor": "Auf dem Server suchen",
+ "Su servidor no tiene una versión más nueva.": "Ihr Server hat keine neuere Version."
 }

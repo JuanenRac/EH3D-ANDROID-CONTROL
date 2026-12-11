@@ -614,5 +614,15 @@
  "Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar.": "On by default: what the job does, how long it takes, how far the axes go and what looks wrong, and a button to send it. Off: it is sent without asking.",
  "Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre.": "On by default. Another app cannot press the Bambu orders for you by covering the screen; the stop buttons always work.",
  "Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu": "Ask for the phone lock (PIN, pattern or password) before the Bambu orders",
- "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Ask for the unlock of the iPhone (passcode, or Face ID / Touch ID if you use them) before the Bambu orders"
+ "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Ask for the unlock of the iPhone (passcode, or Face ID / Touch ID if you use them) before the Bambu orders",
+ "El APK descargado no es la versión que anunció el servidor.": "The downloaded APK is not the version the server announced.",
+ "El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala.": "The downloaded file does not match the SHA-256 the server gave: it is not installed.",
+ "No se pudo preguntar a su servidor por la app: %s": "Your server could not be asked about the app: %s",
+ "Actualización desde su servidor": "Update from your server",
+ "Preguntar al abrir si su servidor tiene una versión nueva": "Ask on opening whether your server has a new version",
+ "Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer).": "On by default. It only tells you: nothing is downloaded or installed unless you accept. The server has to offer it (switch app_update_offer).",
+ "Su servidor tiene una versión nueva de la app: %s": "Your server has a new version of the app: %s",
+ "Ahora no": "Not now",
+ "Buscar en el servidor": "Look on the server",
+ "Su servidor no tiene una versión más nueva.": "Your server has no newer version."
 }

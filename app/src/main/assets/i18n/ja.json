@@ -614,5 +614,15 @@
  "Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar.": "初期設定はオン：作業内容、所要時間、各軸の到達範囲、不自然な点を表示し、送信ボタンがあります。オフ：確認せずに送信します。",
  "Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre.": "初期設定はオン。他のアプリが画面を覆って Bambu の指示を代わりに押すことはできません。停止ボタンは常に動作します。",
  "Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu": "Bambu の指示の前に画面ロック（PIN、パターン、パスワード）を求める",
- "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Bambu の指示の前に iPhone のロック解除（パスコード、または利用中の Face ID / Touch ID）を求める"
+ "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Bambu の指示の前に iPhone のロック解除（パスコード、または利用中の Face ID / Touch ID）を求める",
+ "El APK descargado no es la versión que anunció el servidor.": "ダウンロードした APK はサーバーが知らせたバージョンではありません。",
+ "El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala.": "ダウンロードしたファイルがサーバーの SHA-256 と一致しないため、インストールしません。",
+ "No se pudo preguntar a su servidor por la app: %s": "サーバーにアプリを問い合わせできませんでした: %s",
+ "Actualización desde su servidor": "サーバーからの更新",
+ "Preguntar al abrir si su servidor tiene una versión nueva": "起動時にサーバーに新しいバージョンがあるか確認する",
+ "Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer).": "既定でオン。知らせるだけで、同意しない限り何もダウンロードもインストールもしません。サーバー側の配布が必要です（app_update_offer スイッチ）。",
+ "Su servidor tiene una versión nueva de la app: %s": "サーバーに新しいバージョンのアプリがあります: %s",
+ "Ahora no": "今はしない",
+ "Buscar en el servidor": "サーバーを確認",
+ "Su servidor no tiene una versión más nueva.": "サーバーに新しいバージョンはありません。"
 }

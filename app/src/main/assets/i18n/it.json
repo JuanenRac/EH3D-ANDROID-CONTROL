@@ -614,5 +614,15 @@
  "Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar.": "Attivo per impostazione predefinita: cosa fa il lavoro, quanto dura, fin dove arrivano gli assi e cosa sembra sbagliato, con un pulsante per inviarlo. Disattivo: viene inviato senza chiedere.",
  "Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre.": "Attivo per impostazione predefinita. Un'altra app non può premere al posto tuo i comandi Bambu coprendo lo schermo; i pulsanti di arresto funzionano sempre.",
  "Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu": "Chiedi il blocco del telefono (PIN, sequenza o password) prima dei comandi Bambu",
- "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Chiedi lo sblocco dell'iPhone (codice, o Face ID / Touch ID se li usi) prima dei comandi Bambu"
+ "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "Chiedi lo sblocco dell'iPhone (codice, o Face ID / Touch ID se li usi) prima dei comandi Bambu",
+ "El APK descargado no es la versión que anunció el servidor.": "L'APK scaricato non è la versione annunciata dal server.",
+ "El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala.": "Il file scaricato non corrisponde allo SHA-256 dato dal server: non viene installato.",
+ "No se pudo preguntar a su servidor por la app: %s": "Non è stato possibile chiedere l'app al server: %s",
+ "Actualización desde su servidor": "Aggiornamento dal tuo server",
+ "Preguntar al abrir si su servidor tiene una versión nueva": "Chiedere all'apertura se il server ha una nuova versione",
+ "Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer).": "Attivo per impostazione predefinita. Avvisa soltanto: nulla viene scaricato né installato senza il tuo consenso. Il server deve offrirla (interruttore app_update_offer).",
+ "Su servidor tiene una versión nueva de la app: %s": "Il tuo server ha una nuova versione dell'app: %s",
+ "Ahora no": "Non ora",
+ "Buscar en el servidor": "Cerca sul server",
+ "Su servidor no tiene una versión más nueva.": "Il tuo server non ha una versione più recente."
 }

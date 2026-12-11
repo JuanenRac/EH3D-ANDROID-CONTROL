@@ -547,6 +547,13 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissMessage() { message = null }
     fun chooseConfirmStart(value: Boolean) { confirmStart = value; preferences.edit().putBoolean("confirm_start", value).apply() }
+
+    /** Whether the app asks its server, when it is opened, for a newer version of itself. It only tells: nothing is installed unless the person accepts. */
+    var checkServerApp by mutableStateOf(preferences.getBoolean("check_server_app", true)); private set
+    fun chooseCheckServerApp(value: Boolean) { checkServerApp = value; preferences.edit().putBoolean("check_server_app", value).apply() }
+
+    /** The client of the server the person is signed in to. */
+    val serverClient: Eh3dApi get() = api
     fun chooseHoldSettings(value: es.electrohobby3d.eh3d.model.HoldSettings) {
         if (!value.valid()) return
         holdSettings = value

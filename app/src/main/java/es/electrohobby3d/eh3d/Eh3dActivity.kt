@@ -110,5 +110,11 @@ private fun Root(model: Eh3dViewModel) {
         }
     }
     // the update is only looked for, never installed, without the person asking
-    androidx.compose.runtime.LaunchedEffect(model.phase) { if (model.phase == Phase.SignedIn) updates.checkForUpdate() }
+    androidx.compose.runtime.LaunchedEffect(model.phase) {
+        if (model.phase == Phase.SignedIn) {
+            updates.checkForUpdate()
+            if (model.checkServerApp) updates.checkServer(model.serverClient)
+        }
+    }
+    if (model.phase == Phase.SignedIn) ServerUpdateNotice(model, updates)
 }

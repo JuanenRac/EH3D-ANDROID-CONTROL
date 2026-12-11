@@ -614,5 +614,15 @@
  "Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar.": "默认开启：显示作业内容、耗时、各轴行程以及看起来异常之处，并提供发送按钮。关闭：不询问直接发送。",
  "Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre.": "默认开启。其他应用无法通过遮挡屏幕替您按下 Bambu 指令；停止按钮始终有效。",
  "Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu": "发送 Bambu 指令前要求手机解锁（PIN、图案或密码）",
- "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "发送 Bambu 指令前要求解锁 iPhone（密码，或您使用的面容 ID / 触控 ID）"
+ "Pedir el desbloqueo del iPhone (código, o Face ID / Touch ID si los usa) antes de las órdenes Bambu": "发送 Bambu 指令前要求解锁 iPhone（密码，或您使用的面容 ID / 触控 ID）",
+ "El APK descargado no es la versión que anunció el servidor.": "下载的 APK 不是服务器公布的版本。",
+ "El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala.": "下载的文件与服务器给出的 SHA-256 不一致：不会安装。",
+ "No se pudo preguntar a su servidor por la app: %s": "无法向您的服务器查询应用：%s",
+ "Actualización desde su servidor": "从您的服务器更新",
+ "Preguntar al abrir si su servidor tiene una versión nueva": "打开时询问服务器是否有新版本",
+ "Activado por defecto. Solo avisa: no se descarga ni se instala nada si usted no lo acepta. El servidor tiene que ofrecerla (interruptor app_update_offer).": "默认开启。只做提示：未经您同意不会下载或安装任何内容。服务器需要提供该版本（开关 app_update_offer）。",
+ "Su servidor tiene una versión nueva de la app: %s": "您的服务器有新版本的应用：%s",
+ "Ahora no": "暂不",
+ "Buscar en el servidor": "在服务器上查找",
+ "Su servidor no tiene una versión más nueva.": "您的服务器没有更新的版本。"
 }

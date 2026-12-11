@@ -23,6 +23,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import es.electrohobby3d.eh3d.BuildConfig
+import es.electrohobby3d.eh3d.network.Eh3dApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -139,31 +140,7 @@ class GitHubReleaseUpdater(private val context: Context) {
                     if (!partial.renameTo(apk)) {
                         return@withContext UpdateDownloadResult.Failed(tr("No se pudo finalizar el archivo APK descargado."))
                     }
-                    val packageInfo = packageArchiveInfo(apk)
-                        ?: run {
-                            apk.delete()
-                            return@withContext UpdateDownloadResult.Failed(tr("El archivo descargado no es un paquete de Android válido."))
-                        }
-                    if (packageInfo.packageName != context.packageName) {
-                        apk.delete()
-                        return@withContext UpdateDownloadResult.Failed(tr("El APK descargado tiene un nombre de paquete inesperado."))
-                    }
-                    if (packageVersionCode(packageInfo) <= installedVersionCode()) {
-                        apk.delete()
-                        return@withContext UpdateDownloadResult.Failed(tr("El APK descargado no es más nuevo que la aplicación instalada."))
-                    }
-                    when (signer(packageInfo)) {
-                        SignerCheck.Verdict.Same -> Unit
-                        SignerCheck.Verdict.Other -> {
-                            apk.delete()
-                            return@withContext UpdateDownloadResult.Failed(tr("El APK descargado no está firmado con la misma clave que la aplicación instalada: Android no lo instalaría."))
-                        }
-                        SignerCheck.Verdict.Unknown -> {
-                            apk.delete()
-                            return@withContext UpdateDownloadResult.Failed(tr("No se pudo leer quién firmó el APK descargado: no se instala."))
-                        }
-                    }
-                    UpdateDownloadResult.ReadyToInstall(apk)
+                    checked(apk)
                 } finally {
                     connection.disconnect()
                 }
@@ -173,6 +150,67 @@ class GitHubReleaseUpdater(private val context: Context) {
                 UpdateDownloadResult.Failed(trf("No se pudo validar el APK: %s", error.message ?: "error desconocido"))
             }
         }
+
+    /** A downloaded file that passed its hash is handed to the installer only when [refusalOf] finds nothing against it; otherwise it is deleted. */
+    private fun checked(apk: File, announcedCode: Long? = null): UpdateDownloadResult {
+        val refusal = refusalOf(apk, announcedCode) ?: return UpdateDownloadResult.ReadyToInstall(apk)
+        apk.delete()
+        return UpdateDownloadResult.Failed(refusal)
+    }
+
+    /**
+     * Why a downloaded APK must not be installed, or null when it may: it has to be a package of this app, newer than the installed one (so the app is never taken back),
+     * of the version code that was announced when one was, and signed like the installed app.
+     */
+    private fun refusalOf(apk: File, announcedCode: Long?): String? {
+        val packageInfo = packageArchiveInfo(apk) ?: return tr("El archivo descargado no es un paquete de Android válido.")
+        if (packageInfo.packageName != context.packageName) return tr("El APK descargado tiene un nombre de paquete inesperado.")
+        val code = packageVersionCode(packageInfo)
+        if (code <= installedVersionCode()) return tr("El APK descargado no es más nuevo que la aplicación instalada.")
+        if (announcedCode != null && code != announcedCode) return tr("El APK descargado no es la versión que anunció el servidor.")
+        return when (signer(packageInfo)) {
+            SignerCheck.Verdict.Same -> null
+            SignerCheck.Verdict.Other -> tr("El APK descargado no está firmado con la misma clave que la aplicación instalada: Android no lo instalaría.")
+            SignerCheck.Verdict.Unknown -> tr("No se pudo leer quién firmó el APK descargado: no se instala.")
+        }
+    }
+
+    /** Asks the person's own server for a newer version. Null when it has none to offer; a server that cannot be asked throws. */
+    suspend fun checkServer(api: Eh3dApi): ServerApp? = ServerAppOffer.parse(api.appOffer(), installedVersionCode())
+
+    /** Downloads the APK of the server and checks its size, its SHA-256, its version code and who signed it. */
+    suspend fun downloadFromServer(api: Eh3dApi, app: ServerApp, onProgress: (Int?) -> Unit): UpdateDownloadResult = withContext(Dispatchers.IO) {
+        val folder = File(context.cacheDir, UPDATE_DIRECTORY).apply { mkdirs() }
+        val partial = File(folder, "${SERVER_APK_FILE_NAME}.part")
+        val apk = File(folder, SERVER_APK_FILE_NAME)
+        partial.delete()
+        apk.delete()
+        try {
+            api.downloadApp(partial, app.size) { onProgress(it) }
+            val sha = java.security.MessageDigest.getInstance("SHA-256")
+            partial.inputStream().use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    sha.update(buffer, 0, read)
+                }
+            }
+            val actual = sha.digest().joinToString("") { "%02x".format(it) }
+            if (partial.length() != app.size || !ReleaseMetadataParser.digestMatches(app.sha256, actual)) {
+                return@withContext UpdateDownloadResult.Failed(tr("El archivo descargado no coincide con la huella SHA-256 que dio el servidor: no se instala."))
+            }
+            if (!partial.renameTo(apk)) return@withContext UpdateDownloadResult.Failed(tr("No se pudo finalizar el archivo APK descargado."))
+            checked(apk, app.versionCode)
+        } catch (error: IOException) {
+            UpdateDownloadResult.Failed(trf("No se pudo descargar el APK: %s", error.message ?: "error de red"))
+        } finally {
+            partial.delete()
+        }
+    }
+
+    /** The APK of the server already downloaded, checked again, or null. */
+    fun cachedServerApk(app: ServerApp): File? = File(File(context.cacheDir, UPDATE_DIRECTORY), SERVER_APK_FILE_NAME).takeIf { it.isFile && refusalOf(it, app.versionCode) == null }
 
     /** Follows a bounded chain of redirects by hand, re-sending the same
      * User-Agent on every hop - `instanceFollowRedirects` alone does not
@@ -302,6 +340,7 @@ class GitHubReleaseUpdater(private val context: Context) {
         const val LATEST_RELEASE_URL = "https://api.github.com/repos/${REPOSITORY}/releases/latest"
         const val UPDATE_DIRECTORY = "updates"
         const val APK_FILE_NAME = "EH3D-ANDROID-CONTROL-update.apk"
+        const val SERVER_APK_FILE_NAME = "EH3D-ANDROID-CONTROL-server.apk"
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         const val DEFAULT_BUFFER_SIZE = 8192
         const val MAX_REDIRECTS = 5

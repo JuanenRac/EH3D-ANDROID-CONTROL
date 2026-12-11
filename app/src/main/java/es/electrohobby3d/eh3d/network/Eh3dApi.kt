@@ -225,6 +225,44 @@ open class Eh3dApi(
     private fun q(value: String) = URLEncoder.encode(value, "UTF-8")
 
     suspend fun health(): String = JSONObject(call("/health")).optString("version")
+
+    /** What the server says about the version of the app it offers (a server of before has no such route and answers 404). */
+    suspend fun appOffer(): String = call("/app/android")
+
+    /**
+     * Writes the APK the server offers to [dest], with the same login and the same pinned key as every request. No more than [size] bytes (what the server announced)
+     * are ever written; [onProgress] gets the percent. The caller checks the hash and who signed it.
+     */
+    open suspend fun downloadApp(dest: java.io.File, size: Long, onProgress: (Int) -> Unit): Unit = withContext(Dispatchers.IO) {
+        val connection = try { URL(origin.trimEnd('/') + "/api/v1/app/android/apk").openConnection() as HttpURLConnection } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
+        try {
+            configure(connection, "GET", null)
+            ServerTrust.prepare(connection, connection.url.host)
+            try {
+                connection.connect()
+                val status = connection.responseCode
+                if (status !in 200..299) {
+                    val (code, detail) = describeError(status, readAnswer(connection.errorStream, status))
+                    if (status == 401 && token.isNotEmpty()) forgetToken()
+                    throw ApiException(status, code, detail.ifBlank { code })
+                }
+                var written = 0L
+                connection.inputStream.use { input ->
+                    dest.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            written += read
+                            if (written > size) throw ApiException(status, "download_too_big", "the file is longer than the server said")
+                            output.write(buffer, 0, read)
+                            onProgress((written * 100 / size.coerceAtLeast(1)).toInt())
+                        }
+                    }
+                }
+            } catch (error: ApiException) { throw error } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
+        } finally { connection.disconnect() }
+    }
     suspend fun setupNeeded(): Boolean = JSONObject(call("/setup")).optBoolean("needed")
 
     suspend fun setup(code: String, name: String, password: String): Unit {
