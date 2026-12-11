@@ -152,7 +152,7 @@ class SimulatedServerTest {
                 path.startsWith("/api/v1/work/") && exchange.requestMethod == "POST" -> {
                     workCalls.add("POST $path")
                     when (path) {
-                        "/api/v1/work/jobs/w-1/cancel" -> { laserLatched = true; reply(exchange, 200, """{"ok":true}""") }
+                        "/api/v1/work/machines/l1/emergency-stop" -> { laserLatched = true; reply(exchange, 200, """{"stopped_job":"w-1","estop_latched":true,"controller":{"sent":true,"detail":""}}""") }
                         "/api/v1/work/machines/p1/emergency-stop" -> { printerLatched = true; reply(exchange, 200, """{"ok":true}""") }
                         "/api/v1/work/machines/l1/laser/release" -> if (admin) { laserLatched = false; reply(exchange, 200, """{"released":true}""") } else reply(exchange, 403, """{"error":"forbidden"}""")
                         "/api/v1/work/machines/p1/release" -> if (admin) { printerLatched = false; reply(exchange, 200, """{"released":true}""") } else reply(exchange, 403, """{"error":"forbidden"}""")
@@ -208,7 +208,7 @@ class SimulatedServerTest {
         assertTrue(MachineSafety.canStop(true, laser))
         assertFalse(MachineSafety.canStop(false, laser))
         assertTrue(runBlocking { phone.api.emergencyStopWork(laser) })
-        assertEquals(listOf("POST /api/v1/work/jobs/w-1/cancel"), server.workCalls.toList())
+        assertEquals(listOf("POST /api/v1/work/machines/l1/emergency-stop"), server.workCalls.toList())
         val held = runBlocking { phone.api.workMachines() }.first { it.id == "l1" }
         assertEquals(listOf(Interlock.EstopLatched), held.interlocks)
         assertTrue(held.latched)

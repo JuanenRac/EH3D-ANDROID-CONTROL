@@ -60,6 +60,12 @@ fun AppFrame(model: Eh3dViewModel) {
     val page = model.page
     Column(Modifier.fillMaxSize()) {
         LinkBanner(model)
+        model.stopLost.forEach { (machine, text) ->
+            Row(Modifier.fillMaxWidth().background(Forge.Danger.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(text, Modifier.weight(1f), color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
+                TextButton({ model.dismissStopLost(machine) }) { Text(tr("Cerrar")) }
+            }
+        }
         model.stopNotes.forEach { note ->
             val color = when (note.outcome) { StopOutcome.Confirmed -> Forge.Green; StopOutcome.StillWorking -> Forge.Danger; StopOutcome.Sent -> Forge.Orange }
             Row(Modifier.fillMaxWidth().background(color.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

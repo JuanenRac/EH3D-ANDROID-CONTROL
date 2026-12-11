@@ -338,8 +338,8 @@ class ApiClientTest {
 
     private fun plugin(plugin: String, job: String = "") = es.electrohobby3d.eh3d.model.WorkMachine("m1", "M", plugin, "idle", false, emptyList(), job = job)
 
-    @Test fun `the emergency stop of a CNC machine or a printer is its own route, sent at once with no other request`() {
-        for (kind in listOf("cnc", "printer3d")) withServer(ok("""{"ok":true}""")) { origin, seen ->
+    @Test fun `the emergency stop of a CNC machine, a printer or a laser is its own route, sent at once with no other request`() {
+        for (kind in listOf("cnc", "printer3d", "laser")) withServer(ok("""{"ok":true}""")) { origin, seen ->
             assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin(kind)) })
             assertEquals(listOf("POST /api/v1/work/machines/m1/emergency-stop"), seen.map { "${it.method} ${it.path}" })
             assertEquals("Bearer t", seen[0].authorization)
@@ -347,8 +347,41 @@ class ApiClientTest {
     }
 
     @Test fun `the emergency stop of a machine without a route of its own cancels the job that runs on it`() = withServer(ok("""{"ok":true}""")) { origin, seen ->
-        assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser", job = "w-7")) })
+        assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("pcb", job = "w-7")) })
         assertEquals(listOf("POST /api/v1/work/jobs/w-7/cancel"), seen.map { "${it.method} ${it.path}" })
+    }
+
+    @Test fun `a server that has no stop for the laser yet is asked to cancel its job`() {
+        for (status in listOf(404, 501)) withServer({ request -> if (request.path.endsWith("/emergency-stop")) status to """{"error":"not_supported"}""" else 200 to """{"ok":true}""" }) { origin, seen ->
+            assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser", job = "w-7")) })
+            assertEquals(listOf("POST /api/v1/work/machines/m1/emergency-stop", "POST /api/v1/work/jobs/w-7/cancel"), seen.map { "${it.method} ${it.path}" })
+        }
+    }
+
+    @Test fun `a refused stop of a laser, or a server with no job to cancel, is an error to show`() {
+        withServer({ 403 to """{"error":"forbidden"}""" }) { origin, seen ->
+            val error = assertThrows(ApiException::class.java) { runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser", job = "w-7")) } }
+            assertTrue(error.forbidden)
+            assertEquals(1, seen.size)
+        }
+        withServer({ 501 to """{"error":"not_supported"}""" }) { origin, seen ->
+            val error = assertThrows(ApiException::class.java) { runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser")) } }
+            assertEquals(501, error.status)
+            assertEquals(1, seen.size)
+        }
+    }
+
+    @Test fun `a stop that did not reach the controller is told with the reason of the server`() {
+        withServer(ok("""{"stopped_job":null,"estop_latched":true,"controller":{"sent":false,"detail":"connection refused"}}""")) { origin, _ ->
+            var lost: String? = null
+            assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser")) { lost = it } })
+            assertEquals("connection refused", lost)
+        }
+        withServer(ok("""{"estop_latched":true,"controller":{"sent":true,"detail":""}}""")) { origin, _ ->
+            var lost: String? = null
+            assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser")) { lost = it } })
+            assertEquals(null, lost)
+        }
     }
 
     @Test fun `a machine with neither a route nor a job is asked nothing`() = withServer(ok()) { origin, seen ->

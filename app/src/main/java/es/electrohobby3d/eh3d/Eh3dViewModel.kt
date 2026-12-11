@@ -432,11 +432,29 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---- the machines of the plugins and the switches of the server
+    /** The machines whose emergency stop did not reach their controller, with what to say of each: a red line that stays until the person closes it. */
+    var stopLost by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    fun dismissStopLost(machine: String) { stopLost = stopLost - machine }
+
     /** The emergency stop of a machine of a plugin: one touch, no question. A stop that did not get there is said plainly: the machine was NOT stopped. */
     fun emergencyStopWork(machine: WorkMachine) {
         viewModelScope.launch {
             try {
-                if (api.emergencyStopWork(machine)) message = tr("Parada de emergencia enviada.")
+                var lost: String? = null
+                if (api.emergencyStopWork(machine) { lost = it }) {
+                    val reason = lost
+                    if (reason == null) {
+                        stopLost = stopLost - machine.id
+                        message = tr("Parada de emergencia enviada.")
+                    } else {
+                        val text = trf("PARADA NO ENTREGADA: la parada de emergencia de %s no ha llegado al controlador de la máquina. Puede seguir moviéndose o disparando: use la parada física de la máquina o córtele la corriente.", machine.name) +
+                            if (reason.isEmpty()) "" else " ($reason)"
+                        stopLost = stopLost + (machine.id to text)
+                        message = text
+                    }
+                }
             } catch (error: ApiException) {
                 message = if (error.unauthorized || error.status == 0 || error.status >= 500) tr("La orden de parada NO ha llegado al servidor. Use la parada física de la máquina.") else errorText(error)
                 if (error.unauthorized) signOutQuietly()

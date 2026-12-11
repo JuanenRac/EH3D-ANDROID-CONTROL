@@ -337,16 +337,29 @@ open class Eh3dApi(
     suspend fun cancelWorkJob(id: String) { call("/work/jobs/${q(id)}/cancel", "POST", "{}") }
 
     /**
-     * The emergency stop of a machine of a plugin, at once and with no question: the route of its plugin when it has one (CNC and 3D printer: heaters off, motors released, machine latched), else the
-     * cancel of the job that runs on it (a laser: the beam goes off and the machine latches). A machine with neither a route nor a job asks for nothing. A stop that got no answer is sent once more:
-     * the server takes a stop twice without harm, and one that never arrived is worse than one that arrives twice. Returns false when there was nothing to send.
+     * The emergency stop of a machine of a plugin, at once and with no question: the route of its plugin when it has one (CNC and 3D printer: heaters off, motors released, machine latched; laser:
+     * the job ends, a real controller gets the feed hold and the soft reset, and the machine latches), else the cancel of the job that runs on it. A server from before the laser had that route
+     * (404 or 501) is asked to cancel the job instead. A machine with neither a route nor a job asks for nothing. A stop that got no answer is sent once more: the server takes a stop twice
+     * without harm, and one that never arrived is worse than one that arrives twice. When the server says that the stop did not reach the controller of the machine, [notDelivered] gets its reason.
+     * Returns false when there was nothing to send.
      */
-    suspend fun emergencyStopWork(machine: WorkMachine): Boolean {
-        val route = MachineSafety.stopRoute(machine.plugin)
-        val path = if (route != null) "/work/machines/${q(machine.id)}/$route" else if (machine.job.isNotEmpty()) "/work/jobs/${q(machine.job)}/cancel" else return false
-        try { call(path, "POST", "{}") } catch (error: ApiException) { if (error.status == 0) call(path, "POST", "{}") else throw error }
+    suspend fun emergencyStopWork(machine: WorkMachine, notDelivered: (String) -> Unit = {}): Boolean {
+        val cancel: String? = if (machine.job.isNotEmpty()) "/work/jobs/${q(machine.job)}/cancel" else null
+        val own: String? = MachineSafety.stopRoute(machine.plugin)?.let { "/work/machines/${q(machine.id)}/$it" }
+        val path = own ?: cancel ?: return false
+        val answer = try {
+            sendStop(path)
+        } catch (error: ApiException) {
+            if (machine.plugin != "laser" || own == null || cancel == null || (error.status != 404 && error.status != 501)) throw error
+            sendStop(cancel)
+        }
+        MachineSafety.stopNotDelivered(answer)?.let(notDelivered)
         return true
     }
+
+    /** One stop, sent once more when it got no answer. */
+    private suspend fun sendStop(path: String): String =
+        try { call(path, "POST", "{}") } catch (error: ApiException) { if (error.status == 0) call(path, "POST", "{}") else throw error }
 
     /** One order to a machine of the plugin `bambu` (`light`, `fan`, `temperature` or `print`); the bodies are those of `BambuOrders`. The POST is never sent twice once the server has answered. */
     suspend fun bambuOrder(machine: String, order: String, body: String) {

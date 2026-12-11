@@ -73,7 +73,14 @@ class WorkSafetyTest {
     @Test fun `the plugins that stop by a route of their own and the ones that stop by cancelling the job`() {
         assertEquals("emergency-stop", MachineSafety.stopRoute("cnc"))
         assertEquals("emergency-stop", MachineSafety.stopRoute("printer3d"))
-        for (plugin in listOf("laser", "pnp", "pcb", "gerber", "cam", "vision", "cad", "demo")) assertNull(plugin, MachineSafety.stopRoute(plugin))
+        assertEquals("emergency-stop", MachineSafety.stopRoute("laser"))
+        for (plugin in listOf("pnp", "pcb", "gerber", "cam", "vision", "cad", "demo")) assertNull(plugin, MachineSafety.stopRoute(plugin))
+    }
+
+    @Test fun `a stop did not reach the controller only when the server says so`() {
+        assertEquals("connection refused", MachineSafety.stopNotDelivered("""{"controller":{"sent":false,"detail":"connection refused"}}"""))
+        assertEquals("", MachineSafety.stopNotDelivered("""{"controller":{"sent":false}}"""))
+        for (fine in listOf("""{"controller":{"sent":true}}""", """{"ok":true}""", """{"controller":null}""", "", "not json")) assertNull(fine, MachineSafety.stopNotDelivered(fine))
     }
 
     @Test fun `the plugins that latch have a route to release the latch`() {
@@ -86,7 +93,9 @@ class WorkSafetyTest {
     @Test fun `the emergency stop is for an operator, with a route or a job, and not for a machine that is already held`() {
         assertTrue(MachineSafety.canStop(true, machine("printer3d")))
         assertTrue(MachineSafety.canStop(true, machine("laser", job = "w-1")))
-        assertFalse("a laser with no job has nothing to cancel", MachineSafety.canStop(true, machine("laser")))
+        assertTrue("a laser has a stop of its own, with a job or without one", MachineSafety.canStop(true, machine("laser")))
+        assertTrue(MachineSafety.canStop(true, machine("pcb", job = "w-2")))
+        assertFalse("a machine with no route and no job has nothing to cancel", MachineSafety.canStop(true, machine("pcb")))
         assertFalse("a viewer only watches", MachineSafety.canStop(false, machine("printer3d")))
         assertFalse("a held machine is released, not stopped", MachineSafety.canStop(true, machine("printer3d", """{"latched":true}""")))
     }

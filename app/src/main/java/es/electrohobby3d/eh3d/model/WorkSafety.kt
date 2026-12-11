@@ -42,7 +42,7 @@ data class PolicySwitch(val key: String, val on: Boolean, val safe: Boolean)
 
 object MachineSafety {
     /** The plugins with a route of their own for the emergency stop; the others stop by cancelling the job that runs. */
-    private val STOP_ROUTES: Map<String, String> = mapOf("cnc" to "emergency-stop", "printer3d" to "emergency-stop")
+    private val STOP_ROUTES: Map<String, String> = mapOf("cnc" to "emergency-stop", "printer3d" to "emergency-stop", "laser" to "emergency-stop")
 
     /** The plugins that latch and the route (under `/work/machines/{id}/`) that releases the latch. */
     private val RELEASE_ROUTES: Map<String, String> = mapOf("cnc" to "release", "printer3d" to "release", "laser" to "laser/release")
@@ -61,6 +61,16 @@ object MachineSafety {
 
     /** The route of the emergency stop of the plugin under `/work/machines/{id}/`, or null when the plugin stops by cancelling its job. */
     fun stopRoute(plugin: String): String? = STOP_ROUTES[plugin]
+
+    /**
+     * What the answer of an emergency stop says of the controller of the machine: null when it says nothing (a plugin that does not tell, an older server, an answer that is not JSON) or when the
+     * stop got there; otherwise the stop did NOT reach the controller (`controller.sent` is false) and this is the reason the server gives, which may be empty.
+     */
+    fun stopNotDelivered(answer: String): String? {
+        val controller = try { JSONObject(answer).optJSONObject("controller") } catch (_: org.json.JSONException) { null } ?: return null
+        if (controller.opt("sent") != false) return null
+        return controller.optString("detail", "").take(200)
+    }
 
     /** The route that releases the latch of the plugin under `/work/machines/{id}/`, or null when the plugin does not latch. */
     fun releaseRoute(plugin: String): String? = RELEASE_ROUTES[plugin]
