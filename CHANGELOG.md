@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The two refusals of the adjustment of a running laser job have their text:** `laser_adjust_limit` and `laser_adjust_off` are told in the eight languages (translations not reviewed by a native speaker) instead of showing the bare code. The app does not offer the adjustment itself.
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
 - **The dialogs are covered by the protection against overlays too (not compiled, not tried on a phone):** a dialog is a window of its own, so a touch given to one while another app drew over it did not pass through the filter of the screens. Now the window of each dialog (the attachment warning, the notice, the deletion of a job, the confirmations of the plugin buttons, the offer of an update from the server and the summary before sending) drops the touches given while it is covered, a gesture is judged once at its first touch, and from Android 12 the overlays of other apps are hidden while a dialog is in front, as long as the switch in Settings is on. The question of the emergency stop is never dropped. 2 new tests, one of which fails if a new dialog is written without the guard.
 
