@@ -60,6 +60,52 @@ object ObscuredTouchPolicy {
 
     /** MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED (API 29); the value is the same where the flag is never set. */
     private const val FLAG_WINDOW_IS_PARTIALLY_OBSCURED = 0x2
+
+    /**
+     * Decides, gesture by gesture, whether the touches of one window are dropped: the verdict is taken at the first touch of the gesture and kept until it ends, so a gesture is never cut in half.
+     * [action] is the MotionEvent action (masked). Plain numbers, so it is tested without Android. The window of the activity and the window of each dialog each keep their own filter.
+     */
+    class GestureFilter {
+        private var dropping = false
+
+        /** True when this touch is dropped (the caller answers "handled" and does not pass it on). */
+        fun shouldDrop(action: Int, flags: Int, enabled: Boolean, x: Float, y: Float): Boolean {
+            if (action == ACTION_DOWN) dropping = dropsOutsideStop(flags, enabled, x, y)
+            val result = dropping
+            if (action == ACTION_UP || action == ACTION_CANCEL) dropping = false
+            return result
+        }
+    }
+
+    private const val ACTION_DOWN = 0
+    private const val ACTION_UP = 1
+    private const val ACTION_CANCEL = 3
+}
+
+/** Whether the protection is on, for the windows of the dialogs (a dialog is a window of its own and does not pass through the touch filter of the activity). */
+val LocalFilterObscured = androidx.compose.runtime.compositionLocalOf { ObscuredTouchPolicy.ENABLED_BY_DEFAULT }
+
+/**
+ * Put it at the start of the content of an AlertDialog that is not a STOP question: the window of the dialog drops the touches given while another app draws over it
+ * and, from Android 12, hides the overlays of other apps while the dialog is in front, as long as the protection is on (see [ObscuredTouchPolicy]). It draws nothing.
+ */
+@androidx.compose.runtime.Composable
+fun ObscuredDialogGuard() {
+    val enabled = LocalFilterObscured.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+    DisposableEffect(window, enabled) {
+        val previous = window?.callback
+        if (window != null && previous != null) {
+            val filter = ObscuredTouchPolicy.GestureFilter()
+            window.callback = object : android.view.Window.Callback by previous {
+                override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+                    if (filter.shouldDrop(event.actionMasked, event.flags, enabled, event.rawX, event.rawY)) true else previous.dispatchTouchEvent(event)
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(enabled)
+        }
+        onDispose { if (window != null && previous != null) window.callback = previous }
+    }
 }
 
 /**

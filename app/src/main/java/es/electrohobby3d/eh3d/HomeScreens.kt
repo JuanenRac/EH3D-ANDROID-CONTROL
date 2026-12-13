@@ -97,7 +97,7 @@ fun AppFrame(model: Eh3dViewModel) {
         }
     }
     model.message?.let { text ->
-        AlertDialog(onDismissRequest = { model.dismissMessage() }, confirmButton = { TextButton({ model.dismissMessage() }) { Text(tr("Cerrar")) } }, title = { Text(tr("Aviso")) }, text = { Text(text) }, containerColor = Forge.Panel)
+        AlertDialog(onDismissRequest = { model.dismissMessage() }, confirmButton = { TextButton({ model.dismissMessage() }) { Text(tr("Cerrar")) } }, title = { ObscuredDialogGuard(); Text(tr("Aviso")) }, text = { Text(text) }, containerColor = Forge.Panel)
     }
 }
 

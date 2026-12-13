@@ -625,5 +625,21 @@
  "Su servidor tiene una versión nueva de la app: %s": "Votre serveur a une nouvelle version de l'application : %s",
  "Ahora no": "Pas maintenant",
  "Buscar en el servidor": "Chercher sur le serveur",
- "Su servidor no tiene una versión más nueva.": "Votre serveur n'a pas de version plus récente."
+ "Su servidor no tiene una versión más nueva.": "Votre serveur n'a pas de version plus récente.",
+ "El servidor recuerda el certificado de esta impresora y rechaza cualquier otro. Olvídalo solo si has cambiado o restablecido la impresora a propósito: se confiará en el siguiente certificado que muestre.": "Le serveur retient le certificat de cette imprimante et refuse tout autre. Ne l'oubliez que si vous avez changé ou réinitialisé l'imprimante exprès : le prochain certificat qu'elle présente sera accepté.",
+ "El servidor recuerda el certificado de esta impresora. Solo un administrador puede hacer que lo olvide.": "Le serveur retient le certificat de cette imprimante. Seul un administrateur peut le lui faire oublier.",
+ "Olvidar el certificado": "Oublier le certificat",
+ "El certificado se ha olvidado.": "Le certificat a été oublié.",
+ "El servidor no tenía ningún certificado que olvidar.": "Le serveur n'avait aucun certificat à oublier.",
+ "¿Olvidar el certificado de esta impresora? Se confiará en el siguiente que muestre.": "Oublier le certificat de cette imprimante ? Le prochain qu'elle présentera sera accepté.",
+ "OLVIDAR": "OUBLIER",
+ "No olvidar": "Conserver",
+ "Ver la posición": "Voir la position",
+ "Ocultar la posición": "Masquer la position",
+ "Máquina": "Machine",
+ "Pieza": "Pièce",
+ "Husillo %s rpm": "Broche %s tr/min",
+ "avance %s, rápido %s, husillo %s": "avance %s, rapide %s, broche %s",
+ "Actualizar la posición": "Actualiser la position",
+ "El servidor no ha dado la posición de la máquina.": "Le serveur n'a pas donné la position de la machine."
 }

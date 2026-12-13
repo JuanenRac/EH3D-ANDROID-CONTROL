@@ -321,7 +321,7 @@ fun JobPage(model: Eh3dViewModel, id: String) {
     }
     if (askStop) StopDialog(trf("Se cancelará %s.", job?.summary?.name.orEmpty()), model.offline, onConfirm = { askStop = false; model.cancel(id) }, onDismiss = { askStop = false })
     if (askDelete) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { askDelete = false }, containerColor = Forge.Panel, title = { Text(tr("Borrar el trabajo")) }, text = { Text(tr("No se puede deshacer.")) },
+        onDismissRequest = { askDelete = false }, containerColor = Forge.Panel, title = { ObscuredDialogGuard(); Text(tr("Borrar el trabajo")) }, text = { Text(tr("No se puede deshacer.")) },
         confirmButton = { Button({ askDelete = false; model.delete(id) }) { Text(tr("Borrar")) } }, dismissButton = { TextButton({ askDelete = false }) { Text(tr("Cancelar")) } },
     )
 }

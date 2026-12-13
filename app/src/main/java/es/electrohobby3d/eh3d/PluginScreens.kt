@@ -109,7 +109,12 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         } else if (w.interlocks.isNotEmpty() && !model.canAdmin) {
             Text(tr("Solo un administrador puede soltar el enclavamiento de una máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
-        if (w.plugin == "bambu") BambuOrdersBlock(w, model)
+        if (w.plugin == "bambu") {
+            BambuOrdersBlock(w, model)
+            BambuCertificateBlock(w, model)
+        }
+        // where a CNC machine is, read only and only when the person asks
+        if (w.plugin == "cnc") CncPositionBlock(w, model)
         // moving a CNC machine by hand or a test fire of a laser: confirmed apart, then only while a finger holds the button
         HoldBlock(w, model)
         // the settings of single objects of a laser job: an operator only; the server only checks the changes
@@ -210,7 +215,7 @@ fun PnpNodeCard(n: PnpNode) {
 internal fun AskAgain(title: String, text: String, confirm: String, dismiss: String, danger: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, color = if (danger) Forge.Danger else Forge.Amber) },
+        title = { ObscuredDialogGuard(); Text(title, color = if (danger) Forge.Danger else Forge.Amber) },
         text = { Text(text) },
         confirmButton = {
             Button(onConfirm, colors = ButtonDefaults.buttonColors(containerColor = if (danger) Forge.Danger else Forge.Amber, contentColor = if (danger) Color.White else Color.Black)) { Text(confirm) }

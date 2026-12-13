@@ -96,7 +96,7 @@ private fun plainMm(v: Double): String = es.electrohobby3d.eh3d.model.plain(v)
 @Composable
 fun SendSummaryDialog(views: List<JobView>, onSend: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
-        onDismissRequest = onCancel, containerColor = Forge.Panel, title = { Text(tr("Revise antes de enviar")) },
+        onDismissRequest = onCancel, containerColor = Forge.Panel, title = { ObscuredDialogGuard(); Text(tr("Revise antes de enviar")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 views.forEach { SummaryFacts(it) }

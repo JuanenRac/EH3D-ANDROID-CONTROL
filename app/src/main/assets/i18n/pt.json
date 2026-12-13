@@ -625,5 +625,21 @@
  "Su servidor tiene una versión nueva de la app: %s": "O seu servidor tem uma versão nova da aplicação: %s",
  "Ahora no": "Agora não",
  "Buscar en el servidor": "Procurar no servidor",
- "Su servidor no tiene una versión más nueva.": "O seu servidor não tem uma versão mais recente."
+ "Su servidor no tiene una versión más nueva.": "O seu servidor não tem uma versão mais recente.",
+ "El servidor recuerda el certificado de esta impresora y rechaza cualquier otro. Olvídalo solo si has cambiado o restablecido la impresora a propósito: se confiará en el siguiente certificado que muestre.": "O servidor memoriza o certificado desta impressora e recusa qualquer outro. Esqueça-o apenas se trocou ou repôs a impressora de propósito: o próximo certificado que ela apresentar será aceite.",
+ "El servidor recuerda el certificado de esta impresora. Solo un administrador puede hacer que lo olvide.": "O servidor memoriza o certificado desta impressora. Só um administrador o pode fazer esquecer.",
+ "Olvidar el certificado": "Esquecer o certificado",
+ "El certificado se ha olvidado.": "O certificado foi esquecido.",
+ "El servidor no tenía ningún certificado que olvidar.": "O servidor não tinha nenhum certificado para esquecer.",
+ "¿Olvidar el certificado de esta impresora? Se confiará en el siguiente que muestre.": "Esquecer o certificado desta impressora? O próximo que ela apresentar será aceite.",
+ "OLVIDAR": "ESQUECER",
+ "No olvidar": "Manter",
+ "Ver la posición": "Ver a posição",
+ "Ocultar la posición": "Ocultar a posição",
+ "Máquina": "Máquina",
+ "Pieza": "Peça",
+ "Husillo %s rpm": "Fuso %s rpm",
+ "avance %s, rápido %s, husillo %s": "avanço %s, rápido %s, fuso %s",
+ "Actualizar la posición": "Atualizar a posição",
+ "El servidor no ha dado la posición de la máquina.": "O servidor não deu a posição da máquina."
 }

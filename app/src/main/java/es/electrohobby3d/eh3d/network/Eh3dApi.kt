@@ -8,6 +8,7 @@
 package es.electrohobby3d.eh3d.network
 
 import es.electrohobby3d.eh3d.BuildConfig
+import es.electrohobby3d.eh3d.model.BambuCertificate
 import es.electrohobby3d.eh3d.model.HoldTicket
 import es.electrohobby3d.eh3d.model.HoldToRun
 import es.electrohobby3d.eh3d.model.AuthSession
@@ -365,6 +366,13 @@ open class Eh3dApi(
     suspend fun bambuOrder(machine: String, order: String, body: String) {
         call("/work/machines/${q(machine)}/bambu/$order", "POST", body)
     }
+
+    /** Where a CNC machine is (`GET`, read only); the text of the answer is read by `CncPosition.parse`. */
+    suspend fun cncPosition(machine: String): String = call("/work/machines/${q(machine)}/position")
+
+    /** Makes the server forget the certificate it remembered for a Bambu printer (an administrator, after the person confirmed); the answer says `forgotten`. Sent once like any order. */
+    suspend fun bambuForgetCertificate(machine: String): String =
+        call("/work/machines/${q(machine)}/bambu/forget-certificate", "POST", BambuCertificate.forgetBody())
 
     /** Asks for a hold-to-run of a machine after the person confirmed apart (`POST /work/machines/{id}/hold`): a phone jogs or test-fires only while it beats the hold. */
     suspend fun holdArm(machine: String): HoldTicket =

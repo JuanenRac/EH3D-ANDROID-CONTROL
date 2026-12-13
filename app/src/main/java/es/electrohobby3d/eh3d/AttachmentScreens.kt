@@ -306,7 +306,7 @@ fun AttachmentsPage(model: Eh3dViewModel) {
     files.asking?.let { attachment ->
         AlertDialog(
             onDismissRequest = { files.answer(false) },
-            title = { Text(attachment.name) },
+            title = { ObscuredDialogGuard(); Text(attachment.name) },
             text = { Text(tr("Este adjunto puede ser peligroso (un programa, una página, un archivo comprimido o de una clase desconocida). Guarde la copia solo si sabe de dónde viene.")) },
             confirmButton = { TextButton({ files.answer(true) }) { Text(tr("Guardar de todos modos"), color = Forge.Danger) } },
             dismissButton = { TextButton({ files.answer(false) }) { Text(tr("Cancelar")) } },
