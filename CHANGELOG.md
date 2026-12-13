@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
+
 ## [0.2.6] - A new version of the app from your own server, no job started from the phone and pairing by QR code (not tried on a phone)
 
 - **This version is not yet built or packaged:** the app compiled and 589 of 590 tests passed; the one that failed is corrected but not run again, and lint, the release APK and its signature are still to be done. The change of the emergency stop of a laser came after and has not been compiled.
