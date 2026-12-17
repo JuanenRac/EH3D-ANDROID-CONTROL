@@ -64,6 +64,7 @@ import es.electrohobby3d.eh3d.model.HeadStatus
 import es.electrohobby3d.eh3d.model.Checked
 import es.electrohobby3d.eh3d.model.Drawing
 import es.electrohobby3d.eh3d.model.LaserObjects
+import es.electrohobby3d.eh3d.model.LiveAdjust
 import es.electrohobby3d.eh3d.model.LaserObjectsTexts
 import es.electrohobby3d.eh3d.model.ObjectEdit
 import es.electrohobby3d.eh3d.model.ObjectList
@@ -510,6 +511,12 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /** One order to a Bambu printer, sent once; the screen has asked twice for the ones that heat, pause or stop. */
     fun bambuOrder(machine: WorkMachine, name: String, body: String) = order("bambu ${machine.id} $name") { api.bambuOrder(machine.id, name, body); message = tr("Orden enviada.") }
+
+    /** Adjusts the laser job that runs on a machine, sent once: the screen checked the percents against the bounds of the server and the ceiling of the phone, and the server decides in the end. */
+    fun laserAdjust(machine: WorkMachine, body: String) = order("laser ${machine.id} adjust") {
+        val done = LiveAdjust.parseAnswer(api.laserAdjust(machine.id, body))
+        message = if (done == null) tr("Orden enviada.") else trf("Trabajo ajustado: potencia %s %%, velocidad %s %%.", done.powerPct?.toString() ?: "-", done.speedPct?.toString() ?: "-")
+    }
 
     /** Releases the latch of a machine of a plugin (an administrator; the screen has asked twice). */
     fun releaseWork(machine: WorkMachine) = act { if (api.releaseWork(machine)) message = tr("Se ha soltado el enclavamiento.") }

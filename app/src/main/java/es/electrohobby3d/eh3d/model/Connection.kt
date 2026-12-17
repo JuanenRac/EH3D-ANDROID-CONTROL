@@ -89,6 +89,8 @@ data class WorkMachine(
     val phoneFile: Boolean = false,
     /** The server keeps a certificate of this Bambu printer that an administrator can make it forget ([BambuCertificate]). */
     val certificateRemembered: Boolean = false,
+    /** What a laser machine says about adjusting the job that runs on it ([LiveAdjust]); null for a machine that says nothing. */
+    val liveAdjust: LiveAdjust? = null,
 )
 
 /** The machines of the answer `{"machines": [...]}` that are not of the `bungard` plugin (those are the fleet the app already shows). Nested objects are shown as `a.b`, lists by their size. */
@@ -106,6 +108,7 @@ fun parseWorkMachines(text: String): List<WorkMachine> {
             phoneFile = m.optBoolean("phone_file", false),
             bambu = BambuOrders.from(detail),
             certificateRemembered = BambuCertificate.remembered(detail),
+            liveAdjust = if (m.str("plugin") == "laser") LiveAdjust.from(detail) else null,
         )
     }
 }

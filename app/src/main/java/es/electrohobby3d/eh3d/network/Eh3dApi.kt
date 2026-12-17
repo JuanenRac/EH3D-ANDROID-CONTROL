@@ -370,6 +370,9 @@ open class Eh3dApi(
     /** Where a CNC machine is (`GET`, read only); the text of the answer is read by `CncPosition.parse`. */
     suspend fun cncPosition(machine: String): String = call("/work/machines/${q(machine)}/position")
 
+    /** Adjusts the laser job that runs on a machine (`POST /work/machines/{id}/laser/adjust`, an operator): the body is the one `checkAdjust` made; the text of the answer is read by `LiveAdjust.parseAnswer`. */
+    suspend fun laserAdjust(machine: String, body: String): String = call("/work/machines/${q(machine)}/laser/adjust", "POST", body)
+
     /** Makes the server forget the certificate it remembered for a Bambu printer (an administrator, after the person confirmed); the answer says `forgotten`. Sent once like any order. */
     suspend fun bambuForgetCertificate(machine: String): String =
         call("/work/machines/${q(machine)}/bambu/forget-certificate", "POST", BambuCertificate.forgetBody())

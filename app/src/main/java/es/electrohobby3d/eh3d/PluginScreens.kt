@@ -117,6 +117,8 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         if (w.plugin == "cnc") CncPositionBlock(w, model)
         // moving a CNC machine by hand or a test fire of a laser: confirmed apart, then only while a finger holds the button
         HoldBlock(w, model)
+        // the adjustment of a laser job that runs, only while the server has it on and a job is active
+        if (w.plugin == "laser") LaserAdjustBlock(w, model)
         // the settings of single objects of a laser job: an operator only; the server only checks the changes
         if (w.plugin == "laser" && model.canOperate) {
             OutlinedButton({ model.openLaserObjects(w.id) }, modifier = Modifier.fillMaxWidth()) { Text(lo("lo_title")) }
