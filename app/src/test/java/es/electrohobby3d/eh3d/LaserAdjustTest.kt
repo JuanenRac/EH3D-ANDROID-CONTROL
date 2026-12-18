@@ -69,11 +69,42 @@ class LaserAdjustTest {
         assertEquals(AdjustCheck.Refused("speed", "above"), checkAdjust("", "151", live()))
     }
 
-    @Test fun thePhoneNeverAsksForMorePowerOrASlowerHeadEvenWhenTheServerWouldAllowIt() {
-        val loose = live("{\"live_adjust\":{\"enabled\":true,\"job\":\"j\",\"bounds\":{\"power_pct\":{\"min\":10,\"max\":150},\"speed_pct\":{\"min\":50,\"max\":150}}}}")
-        assertEquals(AdjustCheck.Refused("power", "above"), checkAdjust("120", "", loose))
-        assertEquals(AdjustCheck.Refused("speed", "below"), checkAdjust("", "80", loose))
-        assertTrue(checkAdjust("100", "100", loose) is AdjustCheck.Ready)
+    private val loose = "{\"live_adjust\":{\"enabled\":true,\"job\":\"j\",\"bounds\":{\"power_pct\":{\"min\":10,\"max\":150},\"speed_pct\":{\"min\":50,\"max\":150}}}}"
+
+    @Test fun thePhoneHasTheSameLimitsAsStudioAndMayRaiseThePowerOrSlowTheHeadInsideTheBounds() {
+        assertEquals("{\"power_pct\":120}", (checkAdjust("120", "", live(loose)) as AdjustCheck.Ready).body)
+        assertEquals("{\"speed_pct\":80}", (checkAdjust("", "80", live(loose)) as AdjustCheck.Ready).body)
+        assertTrue(checkAdjust("100", "100", live(loose)) is AdjustCheck.Ready)
+    }
+
+    @Test fun thePowerIsStillRefusedAboveTheServerBoundAndUnderTheFloor() {
+        assertEquals(AdjustCheck.Refused("power", "above"), checkAdjust("151", "", live(loose)))
+        assertEquals(AdjustCheck.Refused("power", "below"), checkAdjust("9", "", live(loose)))
+    }
+
+    @Test fun theSpeedIsStillRefusedUnderTheServerBoundAndAboveTheCeiling() {
+        assertEquals(AdjustCheck.Refused("speed", "below"), checkAdjust("", "49", live(loose)))
+        assertEquals(AdjustCheck.Refused("speed", "above"), checkAdjust("", "151", live(loose)))
+        val wide = live("{\"live_adjust\":{\"enabled\":true,\"job\":\"j\",\"bounds\":{\"power_pct\":{\"min\":10,\"max\":900},\"speed_pct\":{\"min\":1,\"max\":900}}}}")
+        assertEquals(AdjustCheck.Refused("power", "above"), checkAdjust("201", "", wide))
+        assertEquals(AdjustCheck.Refused("speed", "below"), checkAdjust("", "9", wide))
+        assertTrue(checkAdjust("200", "200", wide) is AdjustCheck.Ready)
+    }
+
+    @Test fun theLimitsAreTheOnesOfStudio() {
+        assertEquals(10, LiveAdjust.FLOOR)
+        assertEquals(200, LiveAdjust.CEIL)
+    }
+
+    @Test fun thePhoneKeepsNoCeilingOfItsOwnInTheSource() {
+        val source = java.io.File("src/main/java/es/electrohobby3d/eh3d/model/LaserAdjust.kt").readText(Charsets.UTF_8)
+        assertFalse(source.contains("PHONE_POWER_MAX")); assertFalse(source.contains("PHONE_SPEED_MIN"))
+    }
+
+    @Test fun nothingIsOfferedToTheCheckWithoutTheGatesTheServerSets() {
+        assertFalse(live("{\"live_adjust\":{\"enabled\":false,\"job\":\"j\",\"bounds\":{\"power_pct\":{\"min\":10,\"max\":150}}}}").offered)
+        assertFalse(live("{\"live_adjust\":{\"enabled\":true,\"job\":\"\",\"bounds\":{\"power_pct\":{\"min\":10,\"max\":150}}}}").offered)
+        assertTrue(live(loose).offered)
     }
 
     @Test fun aValueWithoutBoundsIsNotSent() {

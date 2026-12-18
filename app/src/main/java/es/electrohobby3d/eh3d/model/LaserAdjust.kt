@@ -5,8 +5,8 @@
 // =============================================================================
 // EH3D-ANDROID-CONTROL - the live adjustment of a laser job that runs or is held (`POST /work/machines/{id}/laser/adjust`, docs/MACHINE_PLUGINS.md and docs/CLIENT_SYNC.md of EH3D-SERVER): what the
 // machine says about it (`detail.live_adjust`), the whole percents a person may type and the answer. The bounds are the ones the server gives and nothing is sent outside them; the server decides in
-// the end (`422 laser_adjust_limit`). The phone has a ceiling of its own that is lower than the server's: it never asks for more power than was planned (100 %) nor for a slower head (100 %), because
-// both burn more; raising the power or slowing the head is done in EH3D-STUDIO. The iPhone app has the same rules (LaserAdjust.swift). Simulator only: nothing was tried on a laser.
+// the end (`422 laser_adjust_limit`). The phone has the same limits as EH3D-STUDIO (10 to 200 % of what was planned, inside the bounds of the server, whole percents, only the values typed) and no ceiling of its own: it can
+// raise the power or slow the head inside those bounds. The same gates come first: only an operator, only while the server has the adjustment on and a job is active, and the lock of the phone before sending. The iPhone app has the same rules (LaserAdjust.swift). Simulator only: nothing was tried on a laser.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d.model
 
@@ -27,10 +27,6 @@ data class LiveAdjust(val enabled: Boolean, val job: String, val powerPct: Int?,
     companion object {
         const val FLOOR = 10
         const val CEIL = 200
-
-        /** The ceiling the phone keeps for itself: the power as planned and the speed as planned, never more power or a slower head. */
-        const val PHONE_POWER_MAX = 100
-        const val PHONE_SPEED_MIN = 100
 
         private fun bound(value: JSONObject?): AdjustBound? {
             if (value == null) return null
@@ -87,7 +83,7 @@ sealed class AdjustCheck {
     data class Ready(val body: String) : AdjustCheck()
 }
 
-/** Checks what a person typed against the bounds the server gave and the ceiling of the phone; nothing outside them is ever sent. */
+/** Checks what a person typed against the bounds the server gave (inside 10 to 200 %, the same limits as EH3D-STUDIO); nothing outside them is ever sent. */
 fun checkAdjust(powerText: String, speedText: String, live: LiveAdjust): AdjustCheck {
     val wantsPower = powerText.isNotBlank()
     val wantsSpeed = speedText.isNotBlank()
@@ -97,13 +93,13 @@ fun checkAdjust(powerText: String, speedText: String, live: LiveAdjust): AdjustC
         val bound = live.power ?: return AdjustCheck.Refused("power", "no_bounds")
         val value = LiveAdjust.percent(powerText) ?: return AdjustCheck.Refused("power", "not_whole")
         if (value < bound.min) return AdjustCheck.Refused("power", "below")
-        if (value > bound.max.coerceAtMost(LiveAdjust.PHONE_POWER_MAX)) return AdjustCheck.Refused("power", "above")
+        if (value > bound.max) return AdjustCheck.Refused("power", "above")
         body.put("power_pct", value)
     }
     if (wantsSpeed) {
         val bound = live.speed ?: return AdjustCheck.Refused("speed", "no_bounds")
         val value = LiveAdjust.percent(speedText) ?: return AdjustCheck.Refused("speed", "not_whole")
-        if (value < bound.min.coerceAtLeast(LiveAdjust.PHONE_SPEED_MIN)) return AdjustCheck.Refused("speed", "below")
+        if (value < bound.min) return AdjustCheck.Refused("speed", "below")
         if (value > bound.max) return AdjustCheck.Refused("speed", "above")
         body.put("speed_pct", value)
     }
