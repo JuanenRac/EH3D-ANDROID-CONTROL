@@ -655,5 +655,22 @@
  "Es menos que el valor mínimo que admite el servidor.": "Das liegt unter dem niedrigsten Wert, den der Server erlaubt.",
  "Es más que el valor máximo que admite el servidor.": "Das liegt über dem höchsten Wert, den der Server erlaubt.",
  "El servidor no ha dado límites para este valor.": "Der Server hat für diesen Wert keine Grenzen genannt.",
- "Trabajo ajustado: potencia %s %%, velocidad %s %%.": "Auftrag angepasst: Leistung %s %%, Geschwindigkeit %s %%."
+ "Trabajo ajustado: potencia %s %%, velocidad %s %%.": "Auftrag angepasst: Leistung %s %%, Geschwindigkeit %s %%.",
+ "En palabras claras": "In einfachen Worten",
+ "Leer en voz alta": "Vorlesen",
+ "Últimas impresiones": "Letzte Drucke",
+ "Todavía no se ha visto empezar ni terminar ninguna impresión.": "Es wurde noch kein Druck beginnen oder enden gesehen.",
+ "alertas: %s": "Meldungen: %s",
+ "Tranquilo": "Ruhig",
+ "Para su información": "Zur Information",
+ "Necesita atención": "Braucht Aufmerksamkeit",
+ "Urgente": "Dringend",
+ "Empezó una impresión": "Druck gestartet",
+ "Impresión en pausa": "Druck pausiert",
+ "La impresión continuó": "Druck lief weiter",
+ "Impresión terminada": "Druck beendet",
+ "La impresión falló": "Druck fehlgeschlagen",
+ "Impresión cancelada": "Druck abgebrochen",
+ "Error de la impresora": "Druckerfehler",
+ "Parada de emergencia de la impresora": "Notaus des Druckers"
 }

@@ -222,7 +222,9 @@ class PrintersTest {
 
     @Test fun theAppHasNoRequestThatCouldSendAnythingToAPrinter() {
         val uses = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.flatMap { file -> file.readLines().filter { "\"/printers" in it }.asSequence() }.toList()
-        assertEquals(1, uses.size)
-        assertTrue(uses.single(), "call(\"/printers\")" in uses.single())
+        // the list, the plain words and the history: three reads, none with a method of its own and none with a body
+        assertEquals(uses.toString(), 3, uses.size)
+        assertTrue(uses.toString(), uses.all { "call(\"/printers" in it && listOf("POST", "PUT", "DELETE", "PATCH").none { method -> method in it } })
+        assertTrue(uses.toString(), uses.count { "call(\"/printers\")" in it } == 1)
     }
 }

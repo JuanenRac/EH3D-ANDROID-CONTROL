@@ -42,6 +42,8 @@ import es.electrohobby3d.eh3d.model.PolicySwitch
 import es.electrohobby3d.eh3d.model.PrinterListing
 import es.electrohobby3d.eh3d.model.PrinterView
 import es.electrohobby3d.eh3d.model.printersAfterFailure
+import es.electrohobby3d.eh3d.model.PrinterWords
+import es.electrohobby3d.eh3d.model.accessMissing
 import es.electrohobby3d.eh3d.model.MachineSafety
 import es.electrohobby3d.eh3d.model.HoldTicket
 import es.electrohobby3d.eh3d.model.HoldToRun
@@ -178,6 +180,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var pnpNodes by mutableStateOf(emptyList<PnpNode>()); private set
     /** The 3D printers the server watches, read only; hidden while the server has the list switched off or does not have it. */
     var printers by mutableStateOf(PrinterListing.HIDDEN); private set
+    /** What each printer of the list says in plain words and how its last prints went, by the key of the printer; empty while the server does not give them (an older server) or the list is hidden. Read only. */
+    var printerWords by mutableStateOf(emptyMap<String, PrinterWords>()); private set
     /** The jobs of the generic queue of the server (the ones of the machines of the plugins) and, for an administrator, the switches of security of the server that the app explains. */
     var workJobs by mutableStateOf(emptyList<WorkJob>()); private set
     var switches by mutableStateOf(emptyList<PolicySwitch>()); private set
@@ -361,7 +365,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         login = null
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); switches = emptyList(); printers = PrinterListing.HIDDEN
+        sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap()
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -680,6 +684,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                     pnpNodes = if (workMachines.any { it.plugin == "pnp" }) (try { api.pnpNodes() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) pnpNodes else emptyList() }) else emptyList()   // 501 while the nodes are off
                     if (workMachines.isNotEmpty()) workJobs = try { api.workJobs() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workJobs else emptyList() }
                     printers = try { PrinterListing(PrinterView.Listed, api.printers()) } catch (error: ApiException) { if (error.unauthorized) throw error else printersAfterFailure(printers, error.status, error.code) }
+                    printerWords = if (printers.view == PrinterView.Listed) readPrinterWords(printers.printers) else emptyMap()
                 }
                 else -> Unit
             }
@@ -690,7 +695,32 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; printers = PrinterListing.HIDDEN; phase = Phase.SignedOut; poller?.cancel() }
+    /**
+     * The plain words and the history of each printer of the list (at most 16), read only. A server that does not have the routes (an older one) gives nothing and is not asked again for the other printers;
+     * a server that did not answer keeps what was read before; any other refusal leaves that printer without words. A login that ended (401) is for the caller.
+     */
+    private suspend fun readPrinterWords(list: List<es.electrohobby3d.eh3d.model.Printer>): Map<String, PrinterWords> {
+        val out = LinkedHashMap<String, PrinterWords>()
+        for (p in list.take(16)) {
+            var absent = false
+            val before = printerWords[p.key]
+            val access = try { api.printerAccess(p.id, Tr.language) } catch (error: ApiException) {
+                if (error.unauthorized) throw error
+                if (accessMissing(error.status, error.code)) absent = true
+                if (error.status == 0) before?.access else null
+            }
+            val history = if (absent) null else try { api.printerHistory(p.id) } catch (error: ApiException) {
+                if (error.unauthorized) throw error
+                if (accessMissing(error.status, error.code)) absent = true
+                if (error.status == 0) before?.history else null
+            }
+            if (absent) return emptyMap()
+            out[p.key] = PrinterWords(access, history)
+        }
+        return out
+    }
+
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; printers = PrinterListing.HIDDEN; printerWords = emptyMap(); phase = Phase.SignedOut; poller?.cancel() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {

@@ -655,5 +655,22 @@
  "Es menos que el valor mínimo que admite el servidor.": "That is under the lowest value the server allows.",
  "Es más que el valor máximo que admite el servidor.": "That is over the highest value the server allows.",
  "El servidor no ha dado límites para este valor.": "The server gave no bounds for this value.",
- "Trabajo ajustado: potencia %s %%, velocidad %s %%.": "Job adjusted: power %s %%, speed %s %%."
+ "Trabajo ajustado: potencia %s %%, velocidad %s %%.": "Job adjusted: power %s %%, speed %s %%.",
+ "En palabras claras": "In plain words",
+ "Leer en voz alta": "Read aloud",
+ "Últimas impresiones": "Last prints",
+ "Todavía no se ha visto empezar ni terminar ninguna impresión.": "No print has been seen to start or end yet.",
+ "alertas: %s": "alerts: %s",
+ "Tranquilo": "Calm",
+ "Para su información": "For your information",
+ "Necesita atención": "Needs attention",
+ "Urgente": "Urgent",
+ "Empezó una impresión": "Print started",
+ "Impresión en pausa": "Print paused",
+ "La impresión continuó": "Print went on",
+ "Impresión terminada": "Print finished",
+ "La impresión falló": "Print failed",
+ "Impresión cancelada": "Print cancelled",
+ "Error de la impresora": "Printer error",
+ "Parada de emergencia de la impresora": "Emergency stop of the printer"
 }

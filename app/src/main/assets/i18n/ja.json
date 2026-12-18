@@ -655,5 +655,22 @@
  "Es menos que el valor mínimo que admite el servidor.": "サーバーが許す最小値を下回っています。",
  "Es más que el valor máximo que admite el servidor.": "サーバーが許す最大値を超えています。",
  "El servidor no ha dado límites para este valor.": "このサーバーはこの値の範囲を示していません。",
- "Trabajo ajustado: potencia %s %%, velocidad %s %%.": "ジョブを調整しました：出力 %s %%、速度 %s %%。"
+ "Trabajo ajustado: potencia %s %%, velocidad %s %%.": "ジョブを調整しました：出力 %s %%、速度 %s %%。",
+ "En palabras claras": "やさしい言葉で",
+ "Leer en voz alta": "読み上げる",
+ "Últimas impresiones": "最近の印刷",
+ "Todavía no se ha visto empezar ni terminar ninguna impresión.": "開始または終了した印刷はまだ確認されていません。",
+ "alertas: %s": "アラート: %s",
+ "Tranquilo": "問題なし",
+ "Para su información": "お知らせ",
+ "Necesita atención": "要確認",
+ "Urgente": "緊急",
+ "Empezó una impresión": "印刷を開始",
+ "Impresión en pausa": "印刷を一時停止",
+ "La impresión continuó": "印刷を再開",
+ "Impresión terminada": "印刷が完了",
+ "La impresión falló": "印刷に失敗",
+ "Impresión cancelada": "印刷をキャンセル",
+ "Error de la impresora": "プリンターのエラー",
+ "Parada de emergencia de la impresora": "プリンターの非常停止"
 }

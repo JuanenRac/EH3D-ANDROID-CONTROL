@@ -51,6 +51,11 @@ import es.electrohobby3d.eh3d.model.heldPrintBody
 import es.electrohobby3d.eh3d.model.phoneFileBody
 import es.electrohobby3d.eh3d.model.parseWorkJobs
 import es.electrohobby3d.eh3d.model.parsePreview
+import es.electrohobby3d.eh3d.model.HISTORY_ASK
+import es.electrohobby3d.eh3d.model.PrinterAccess
+import es.electrohobby3d.eh3d.model.PrinterHistory
+import es.electrohobby3d.eh3d.model.parsePrinterAccess
+import es.electrohobby3d.eh3d.model.parsePrinterHistory
 import es.electrohobby3d.eh3d.model.parsePrinters
 import es.electrohobby3d.eh3d.model.parseSessions
 import es.electrohobby3d.eh3d.model.parseWorkMachines
@@ -315,6 +320,14 @@ open class Eh3dApi(
      * is `bad_json`, never an empty list.
      */
     suspend fun printers(): List<Printer> = parsePrinters(call("/printers")) ?: throw ApiException(200, "bad_json", "the answer is not the list of printers")
+
+    /** What a printer says in plain words, in the language of the person (`GET /printers/{id}/access?lang=`, contract `eh3d.printers.access/1`). Read only. An answer that is not the contract is `bad_json`. */
+    suspend fun printerAccess(id: String, lang: String): PrinterAccess =
+        parsePrinterAccess(call("/printers/${q(id)}/access?lang=${q(lang)}")) ?: throw ApiException(200, "bad_json", "the answer is not the plain words of a printer")
+
+    /** How the last prints of a printer went (`GET /printers/{id}/history?limit=`, contract `eh3d.printers.history/1`), the newest first. Read only. */
+    suspend fun printerHistory(id: String): PrinterHistory =
+        parsePrinterHistory(call("/printers/${q(id)}/history?limit=$HISTORY_ASK")) ?: throw ApiException(200, "bad_json", "the answer is not the history of a printer")
 
     /** The jobs of the generic queue of the server (the newest first, at most 100): the ones that wait, run or are held are the ones the app shows. */
     suspend fun workJobs(): List<WorkJob> = parseWorkJobs(call("/work/jobs?limit=100"))

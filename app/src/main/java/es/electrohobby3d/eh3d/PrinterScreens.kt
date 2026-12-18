@@ -100,7 +100,7 @@ private fun healthColor(health: String): Color = when (health) {
 }
 
 /** The part of the home page for the printers; nothing at all while the server has the list switched off. */
-fun LazyListScope.printerItems(listing: PrinterListing) {
+fun LazyListScope.printerItems(listing: PrinterListing, words: Map<String, es.electrohobby3d.eh3d.model.PrinterWords> = emptyMap()) {
     if (listing.view == PrinterView.Hidden) return
     item {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -111,11 +111,11 @@ fun LazyListScope.printerItems(listing: PrinterListing) {
             if (listing.view == PrinterView.Listed && listing.printers.isEmpty()) Text(tr("No hay ninguna impresora registrada en el servidor."), color = Forge.Dim)
         }
     }
-    items(listing.printers, key = { "printer-" + it.key }) { PrinterCard(it) }
+    items(listing.printers, key = { "printer-" + it.key }) { PrinterCard(it, words[it.key]) }
 }
 
 @Composable
-fun PrinterCard(p: Printer) {
+fun PrinterCard(p: Printer, words: es.electrohobby3d.eh3d.model.PrinterWords? = null) {
     val color = healthColor(p.health)
     Card(accent = color) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -141,5 +141,6 @@ fun PrinterCard(p: Printer) {
         Text(printerLayerLine(p), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         val serious = p.alerts?.any { it.severity != "info" } == true
         printerAlertLines(p).forEach { Text(it, color = if (serious) Forge.Orange else Forge.Dim, style = MaterialTheme.typography.bodySmall) }
+        PrinterWordsBlock(words)
     }
 }
