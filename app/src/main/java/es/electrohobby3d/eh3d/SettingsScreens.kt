@@ -172,7 +172,10 @@ private fun MachineSettingLine(s: MachineSetting) {
         null -> ""
         "lower" -> st("ssc_machines_stricter", mapOf("way" to st("ssc_machines_lower")))
         "higher" -> st("ssc_machines_stricter", mapOf("way" to st("ssc_machines_higher")))
-        else -> st("ssc_machines_stricter", mapOf("way" to st(if (s.stricter == "true") "ssc_on" else "ssc_off")))
+        "true" -> st("ssc_machines_stricter", mapOf("way" to st("ssc_on")))
+        "false" -> st("ssc_machines_stricter", mapOf("way" to st("ssc_off")))
+        // the strict word of a list, such as `reject`
+        else -> st("ssc_machines_stricter", mapOf("way" to s.stricter))
     }
     val byDefault = if (s.default == null || s.default == "") "" else st("ssc_default") + ": " + saidValue(s.default)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
