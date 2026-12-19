@@ -40,7 +40,7 @@ data class ContractGroup(val id: String, val label: Map<String, String>)
 
 data class SettingsContract(val schema: String, val languages: List<String>, val groups: List<ContractGroup>, val settings: List<Setting>, val machines: List<MachinePlugin> = emptyList())
 
-/** One setting of a machine of a plugin (section `machine_settings` of the contract). The app only shows it. [stricter] is `lower`, `higher`, `true`, `false` or null. */
+/** One setting of a machine of a plugin (section `machine_settings` of the contract). The app only shows it. [stricter] is `lower`, `higher`, `true`, `false`, the strict word of a list or null. */
 data class MachineSetting(
     val key: String, val type: String, val default: Any?, val unit: String?, val stricter: String?, val secret: Boolean, val range: String,
     val label: Map<String, String>, val help: Map<String, String>,

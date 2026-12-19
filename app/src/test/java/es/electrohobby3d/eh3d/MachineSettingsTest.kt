@@ -34,6 +34,13 @@ class MachineSettingsTest {
         assertEquals("reject | clamp", laser.first { it.key == "over_limit" }.range)
     }
 
+    @Test fun `the fields of the Bungard machines are listed and a strict word is kept`() {
+        val bungard = machines.first { it.plugin == "bungard" }.settings
+        assertEquals("reject", bungard.first { it.key == "spindle_guard" }.stricter)
+        assertEquals("false", bungard.first { it.key == "allow_dollar" }.stricter)
+        assertTrue(bungard.first { it.key == "connection" }.secret)
+    }
+
     @Test fun `a contract without the section has no machines`() {
         val bare = """{"schema":"eh3d.settings.contract/1","groups":[],"settings":[]}"""
         assertEquals(0, parseContract(bare)!!.machines.size)
