@@ -44,6 +44,7 @@ import es.electrohobby3d.eh3d.model.ControlKind
 import es.electrohobby3d.eh3d.model.EmbeddedContract
 import es.electrohobby3d.eh3d.model.HashState
 import es.electrohobby3d.eh3d.model.LoadedContract
+import es.electrohobby3d.eh3d.model.MachineSetting
 import es.electrohobby3d.eh3d.model.Problem
 import es.electrohobby3d.eh3d.model.Setting
 import es.electrohobby3d.eh3d.model.SettingsTexts
@@ -87,6 +88,7 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
     val view = model.settingsView
     val drafts = remember { mutableStateMapOf<String, String>() }
     var pending by remember { mutableStateOf<PendingChange?>(null) }
+    var openPlugin by remember { mutableStateOf<String?>(null) }
     val known = remember { EmbeddedContract.get().settings.map { it.key }.toSet() }
     val role = model.login?.role.orEmpty()
 
@@ -127,6 +129,24 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
                 item(key = "group-other") { Title(st("ssc_other")) }
                 items(unlisted, key = { "unlisted-" + it.key }) { s -> SettingCard(model, view, s, false, null, { }, ask) }
             }
+            // an older server has no section of its own: the copy of the app is shown
+            val machines = view.contract.machines.ifEmpty { EmbeddedContract.get().machines }
+            if (machines.isNotEmpty()) {
+                item(key = "machines-title") {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Title(st("ssc_machines_title"))
+                        Text(st("ssc_machines_help"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                machines.forEach { plugin ->
+                    item(key = "machine-" + plugin.plugin) {
+                        TextButton({ openPlugin = if (openPlugin == plugin.plugin) null else plugin.plugin }) {
+                            Text((if (openPlugin == plugin.plugin) "▾ " else "▸ ") + contractText(plugin.title, Tr.language).ifEmpty { plugin.plugin } + " (${plugin.settings.size})")
+                        }
+                    }
+                    if (openPlugin == plugin.plugin) items(plugin.settings, key = { "machine-" + plugin.plugin + "-" + it.key }) { MachineSettingLine(it) }
+                }
+            }
         }
     }
 
@@ -141,6 +161,25 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
             },
             onDismiss = { pending = null },
         )
+    }
+}
+
+/** One setting of a machine, to read: its name, its help, its range, its default and which way is stricter. */
+@Composable
+private fun MachineSettingLine(s: MachineSetting) {
+    val language = Tr.language
+    val stricter = when (s.stricter) {
+        null -> ""
+        "lower" -> st("ssc_machines_stricter", mapOf("way" to st("ssc_machines_lower")))
+        "higher" -> st("ssc_machines_stricter", mapOf("way" to st("ssc_machines_higher")))
+        else -> st("ssc_machines_stricter", mapOf("way" to st(if (s.stricter == "true") "ssc_on" else "ssc_off")))
+    }
+    val byDefault = if (s.default == null || s.default == "") "" else st("ssc_default") + ": " + saidValue(s.default)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(contractText(s.label, language).ifEmpty { s.key }, color = Forge.Text)
+        Text(s.key, color = Forge.Dim, style = MaterialTheme.typography.labelSmall)
+        Text(contractText(s.help, language), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        Text(listOf(s.range, byDefault, stricter).filter { it.isNotEmpty() }.joinToString(" · "), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
     }
 }
 

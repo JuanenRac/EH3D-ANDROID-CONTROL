@@ -38,7 +38,17 @@ data class Setting(
 
 data class ContractGroup(val id: String, val label: Map<String, String>)
 
-data class SettingsContract(val schema: String, val languages: List<String>, val groups: List<ContractGroup>, val settings: List<Setting>)
+data class SettingsContract(val schema: String, val languages: List<String>, val groups: List<ContractGroup>, val settings: List<Setting>, val machines: List<MachinePlugin> = emptyList())
+
+/** One setting of a machine of a plugin (section `machine_settings` of the contract). The app only shows it. [stricter] is `lower`, `higher`, `true`, `false` or null. */
+data class MachineSetting(
+    val key: String, val type: String, val default: Any?, val unit: String?, val stricter: String?, val secret: Boolean, val range: String,
+    val label: Map<String, String>, val help: Map<String, String>,
+)
+
+data class MachinePlugin(val plugin: String, val title: Map<String, String>, val settings: List<MachineSetting>)
+
+const val MACHINE_SCHEMA = "eh3d.machines.settings/1"
 
 /**
  * The contract as the page holds it: where it came from, the values in force (none for the copy) and why the live one was not used (a code of the server, `unreachable`, `shape`, `newer`); null for a live one.
@@ -125,7 +135,35 @@ fun parseContract(text: String): SettingsContract? {
     for (i in 0 until settings.length()) parsed += parseSetting(settings.optJSONObject(i) ?: return null) ?: return null
     val listed = (0 until groups.length()).mapNotNull { groups.optJSONObject(it) }.mapNotNull { g -> g.text("id")?.let { ContractGroup(it, texts(g.optJSONObject("label"))) } }
     val languages = root.optJSONArray("languages")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-    return SettingsContract(CONTRACT_SCHEMA, languages, listed, parsed)
+    return SettingsContract(CONTRACT_SCHEMA, languages, listed, parsed, parseMachines(root.optJSONObject("machine_settings")))
+}
+
+/** The settings of the machines of each plugin; empty when the contract has none (an older server) or another schema. A setting that is not well formed is left out. */
+private fun parseMachines(section: JSONObject?): List<MachinePlugin> {
+    if (section == null || section.text("schema") != MACHINE_SCHEMA) return emptyList()
+    val plugins = section.optJSONArray("plugins") ?: return emptyList()
+    return (0 until plugins.length()).mapNotNull { plugins.optJSONObject(it) }.mapNotNull { p ->
+        val plugin = p.text("plugin") ?: return@mapNotNull null
+        val list = p.optJSONArray("settings") ?: return@mapNotNull null
+        val settings = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.mapNotNull { parseMachineSetting(it) }
+        if (settings.isEmpty()) null else MachinePlugin(plugin, texts(p.optJSONObject("title")), settings)
+    }
+}
+
+private fun parseMachineSetting(o: JSONObject): MachineSetting? {
+    val key = o.text("key") ?: return null
+    val type = o.text("type") ?: return null
+    val unit = o.text("unit")
+    val values = o.optJSONArray("values")
+    val range = when {
+        o.has("min") && o.has("max") -> "${o.opt("min")} – ${o.opt("max")}" + (unit?.let { " $it" } ?: "")
+        values != null -> (0 until values.length()).joinToString(" | ") { values.get(it).toString() }
+        else -> ""
+    }
+    return MachineSetting(
+        key = key, type = type, default = if (o.has("default") && !o.isNull("default")) plainValue(o.get("default")) else null, unit = unit,
+        stricter = o.text("stricter"), secret = o.optBoolean("secret", false), range = range, label = texts(o.optJSONObject("label")), help = texts(o.optJSONObject("help")),
+    )
 }
 
 /** The answer of `GET /api/v1/settings/contract`: the contract with the values in force and the version of the server; null when it is not a contract. */
