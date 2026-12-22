@@ -22,6 +22,10 @@ import es.electrohobby3d.eh3d.model.CncPosition
 import es.electrohobby3d.eh3d.model.Candidate
 import es.electrohobby3d.eh3d.model.ConnectionSettings
 import es.electrohobby3d.eh3d.model.Fleet
+import es.electrohobby3d.eh3d.model.FolderListing
+import es.electrohobby3d.eh3d.model.FolderProject
+import es.electrohobby3d.eh3d.model.FolderView
+import es.electrohobby3d.eh3d.model.folderViewAfterFailure
 import es.electrohobby3d.eh3d.model.EmbeddedContract
 import es.electrohobby3d.eh3d.model.LightCache
 import es.electrohobby3d.eh3d.model.LoadedContract
@@ -182,6 +186,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var printers by mutableStateOf(PrinterListing.HIDDEN); private set
     /** What each printer of the list says in plain words and how its last prints went, by the key of the printer; empty while the server does not give them (an older server) or the list is hidden. Read only. */
     var printerWords by mutableStateOf(emptyMap<String, PrinterWords>()); private set
+    /** The project files (`.eh3d`) of the folder of the server, read only: nothing is asked until the person asks (the server reads its folder each time). */
+    var folder by mutableStateOf(FolderListing.IDLE); private set
     /** The jobs of the generic queue of the server (the ones of the machines of the plugins) and, for an administrator, the switches of security of the server that the app explains. */
     var workJobs by mutableStateOf(emptyList<WorkJob>()); private set
     var switches by mutableStateOf(emptyList<PolicySwitch>()); private set
@@ -365,7 +371,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         login = null
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap()
+        sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -424,6 +430,30 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun stopSearch() { discovery?.stop(); discovery = null; if (searching) searchEnded = true; searching = false }
 
     override fun onCleared() { discovery?.stop() }
+
+    // ---- the project files of the folder of the server (read only)
+    /** Reads the list of project files of the folder of the server. A server without a folder (409 `project_folder_off`) is said as a plain fact; any other refusal is told with its sentence. */
+    fun readFolder() {
+        viewModelScope.launch {
+            folder = try {
+                val read = api.folderProjects()
+                FolderListing(FolderView.Listed, read.projects, read.truncated)
+            } catch (error: ApiException) {
+                if (error.unauthorized) { signOutQuietly(); folder } else FolderListing(folderViewAfterFailure(error.code), message = errorText(error))
+            }
+        }
+    }
+
+    /** Reads again the branches of one project file, by the identifier inside the file. */
+    fun readFolderBranches(project: FolderProject) {
+        if (project.id.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val read = api.folderBranches(project.id)
+                folder = folder.copy(fresh = folder.fresh + (project.id to read.branches))
+            } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
+        }
+    }
 
     // ---- the open logins
     fun loadSessions() {
@@ -720,7 +750,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; printers = PrinterListing.HIDDEN; printerWords = emptyMap(); phase = Phase.SignedOut; poller?.cancel() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {

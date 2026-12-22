@@ -31,7 +31,7 @@ class ServerErrorsContractTest {
         "stale_authorization", "unknown_pnp_node", "bambu_confirm_required", "bambu_heat_too_long", "bambu_network_pending", "bambu_off", "bambu_read_only", "bambu_source", "bambu_write_failed", "bambu_write_no_link", "bambu_write_off",
         "bad_printer", "printer_exists", "printer_is_machine", "printers_full", "printers_off", "unknown_printer",
         "cutter_does_not_fit", "paths_changed", "bad_setting", "setting_not_writable", "settings_file", "settings_write_off", "setting_not_stricter", "machine_limit_looser",
-        "phone_file_off", "phone_file_refused", "phone_start_refused", "laser_adjust_limit", "laser_adjust_off", "voice_off", "voice_failed", "update_pending",
+        "phone_file_off", "phone_file_refused", "phone_start_refused", "laser_adjust_limit", "laser_adjust_off", "voice_off", "voice_failed", "update_pending", "project_folder_off", "project_folder_unreadable",
     )
 
     private fun load() { ServerErrors.install(table.readText(Charsets.UTF_8)) }
@@ -55,7 +55,7 @@ class ServerErrorsContractTest {
         load()
         val without = addedLater.filter { code -> ServerErrors.LANGUAGES.any { language -> ServerErrors.text(code, language) == null } }
         assertEquals(emptyList<String>(), without)
-        assertEquals(79, addedLater.size)
+        assertEquals(81, addedLater.size)
         assertEquals(addedLater.size, addedLater.toSet().size)
     }
 

@@ -134,6 +134,14 @@ class WorkSafetyTest {
         assertEquals(emptyList<WorkJob>(), MachineSafety.activeJobs(jobs, "none"))
     }
 
+    @Test fun `a job whose stop the machine did not hear is still active and listed with the running ones, and the phone does not cancel it again`() {
+        val jobs = listOf(job("a", "p1", "queued"), job("s", "p1", "stopping"), job("r", "p1", "running"), job("e", "p1", "paused"))
+        assertEquals(listOf("s", "r", "e", "a"), MachineSafety.activeJobs(jobs, "p1").map { it.id })
+        assertFalse("the server asks the machine again by itself", MachineSafety.canCancelJob(true, job("s", "p1", "stopping")))
+        assertEquals("Parando", workJobWord(job("s", "p1", "stopping")))
+        assertEquals("En pausa", workJobWord(job("e", "p1", "paused")))
+    }
+
     @Test fun `a job is cancelled by an operator while it waits or is held`() {
         assertTrue(MachineSafety.canCancelJob(true, job("a", "m", "queued")))
         assertTrue(MachineSafety.canCancelJob(true, job("a", "m", "paused")))
