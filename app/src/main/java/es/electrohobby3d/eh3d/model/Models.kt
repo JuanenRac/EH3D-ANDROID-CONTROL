@@ -158,6 +158,9 @@ data class SpindleWarning(val code: String, val tool: Int, val value: Int, val l
 data class SpindleLimits(val minRpm: Int, val maxRpm: Int, val powerW: Int, val maxXyMmMin: Int, val maxZMmMin: Int, val maxBitMm: Double)
 
 /** The spindle of a machine: `original`, `vfd` or empty (none), the switch (`reject` or `warn`), the limits of both, those in use (null with none) and the top speed the node should be set to. */
+/** Whether going from the switch `current` to `wanted` loosens the limit: the server refuses it, so the choice is shown to read. */
+fun guardLoosens(current: String, wanted: String): Boolean = wanted == "warn" && current != "warn"
+
 data class SpindleInfo(val spindle: String, val guard: String, val original: SpindleLimits?, val vfd: SpindleLimits?, val active: SpindleLimits?, val nodeMaxRpm: Int?)
 
 private fun limitsOf(j: JSONObject?): SpindleLimits? = j?.let {

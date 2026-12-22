@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import es.electrohobby3d.eh3d.model.SpindleInfo
+import es.electrohobby3d.eh3d.model.guardLoosens
 import es.electrohobby3d.eh3d.model.SpindleLimits
 import es.electrohobby3d.eh3d.model.SpindleWarning
 import androidx.compose.foundation.layout.Column
@@ -61,9 +62,10 @@ fun SpindleCard(model: Eh3dViewModel, machineId: String) {
         }
         Text(tr("Si el trabajo pide más de lo que da el husillo"), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("reject", "warn").forEach { g -> Choice(info.guard == g, guardName(g), model.canAdmin, { model.setSpindle(machineId, null, g) }, Modifier.weight(1f)) }
+            listOf("reject", "warn").forEach { g -> Choice(info.guard == g, guardName(g), model.canAdmin && !guardLoosens(info.guard, g), { model.setSpindle(machineId, null, g) }, Modifier.weight(1f)) }
         }
         if (!model.canAdmin) Text(tr("Solo un administrador puede cambiar el husillo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        else if (info.guard != "warn") Text(tr("Solo lectura: desde aquí un límite solo se puede endurecer y el único cambio posible lo aflojaría. Para aflojarlo, para el servidor y edita el fichero de las máquinas en su equipo."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
     }
 }
 
