@@ -110,8 +110,8 @@ class SettingsContractTest {
     @Test fun theTwentyKeysOfThePolicyHaveTheirRouteAndTheOthersAreSetInTheFile() {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
-        assertEquals(31, policy.size)
-        assertEquals(69, file.size)
+        assertEquals(32, policy.size)
+        assertEquals(72, file.size)
         assertEquals(40, copy.settings.count { it.write.via == "api" })
         assertEquals(8, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })
         assertTrue(policy.all { it.write.method == "PUT" && writePath(it) == "/auth/policy" && it.role == "admin" })
