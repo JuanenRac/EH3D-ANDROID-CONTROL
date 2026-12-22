@@ -55,6 +55,7 @@ fun interlockWord(interlock: Interlock): String = when (interlock) {
 fun workJobWord(job: WorkJob): String = when (job.state) {
     "running" -> tr("En marcha") + " · " + job.percent + " %"
     "paused" -> tr("En pausa")
+    "stopping" -> tr("Parando")
     else -> tr("En cola")
 }
 
