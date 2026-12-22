@@ -7,6 +7,10 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import es.electrohobby3d.eh3d.model.stopWord
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +70,7 @@ fun AppFrame(model: Eh3dViewModel) {
                 TextButton({ model.dismissStopLost(machine) }) { Text(tr("Cerrar")) }
             }
         }
+        StopAllResult(model)
         model.stopNotes.forEach { note ->
             val color = when (note.outcome) { StopOutcome.Confirmed -> Forge.Green; StopOutcome.StillWorking -> Forge.Danger; StopOutcome.Sent -> Forge.Orange }
             Row(Modifier.fillMaxWidth().background(color.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -139,8 +144,8 @@ fun HomePage(model: Eh3dViewModel) {
                 Tile(fleet.waiting.toString(), tr("Esperan"), Modifier.weight(1f), Forge.Orange)
             }
         }
-        if (fleet.busy + fleet.waiting > 0) item {
-            Button({ askAll = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARADA DE EMERGENCIA DE TODAS")) }
+        if (fleet.machines.isNotEmpty() || model.workMachines.isNotEmpty()) item {
+            Button({ askAll = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR TODAS LAS MÁQUINAS")) }
             if (!model.canOperate) Text(tr("Su usuario solo puede ver: no puede hacer esto."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         if (fleet.machines.isEmpty()) item { Card { Text(if (model.offline) tr("Sin conexión con el servidor.") else tr("El servidor no tiene máquinas todavía. Se añaden desde EH3D-STUDIO."), color = Forge.Dim) } }
@@ -157,7 +162,8 @@ fun HomePage(model: Eh3dViewModel) {
         printerItems(model.printers, model.printerWords)
         item { Spacer(Modifier.padding(bottom = 8.dp)) }
     }
-    if (askAll) StopDialog(tr("¿Parar todas las máquinas que trabajan?"), model.offline, onConfirm = { askAll = false; model.emergencyStopAll() }, onDismiss = { askAll = false })
+    if (askAll) StopDialog(tr("¿Parar todas las máquinas?"), model.offline, onConfirm = { askAll = false; model.emergencyStopAll() }, onDismiss = { askAll = false },
+        effect = tr("Se pide al servidor que pare cada máquina que maneja: CNC, láser, impresoras y las demás. Es una parada por programa, no una parada de emergencia física."))
 }
 
 @Composable
@@ -185,13 +191,13 @@ fun MachineCard(m: FleetMachine, onOpen: () -> Unit) {
 
 /** The question before a stop: one tap on the red button stops, anything else leaves things as they are. */
 @Composable
-fun StopDialog(question: String, offline: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun StopDialog(question: String, offline: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, effect: String = tr("La máquina se detiene, el husillo y los motores se apagan y el trabajo se cancela.")) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("PARADA DE EMERGENCIA"), color = Forge.Danger) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(question + "\n\n" + tr("La máquina se detiene, el husillo y los motores se apagan y el trabajo se cancela."))
+                Text(question + "\n\n" + effect)
                 // a stop that cannot reach the server may not reach the machine: say so before the button, and where the sure way is
                 if (offline) Text(tr("Sin conexión con el servidor: la orden de parada puede no llegar. Use la parada física de la máquina."), color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
             }
@@ -203,3 +209,25 @@ fun StopDialog(question: String, offline: Boolean, onConfirm: () -> Unit, onDism
 }
 
 fun roleName(role: String): String = when (role) { "admin" -> tr("administrador"); "operator" -> tr("operario"); else -> tr("solo ver") }
+
+/** How every machine ended after the stop of all: kept above every page until the person closes it, red when a machine needs a look. */
+@Composable
+fun StopAllResult(model: Eh3dViewModel) {
+    val report = model.stopAll
+    if (model.stopAllWaiting) Text(tr("Parada de todas enviada: esperando el resultado de cada máquina."), Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), color = Forge.Orange, style = MaterialTheme.typography.bodyMedium)
+    if (report == null && !model.stopAllFailed) return
+    val bad = model.stopAllFailed || report?.needsAttention == true
+    Column(Modifier.fillMaxWidth().background((if (bad) Forge.Danger else Forge.Green).copy(alpha = 0.2f)).heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Text(tr("Resultado de la parada de todas"), color = Forge.Text, style = MaterialTheme.typography.titleSmall)
+        if (model.stopAllFailed) Text(tr("El servidor no ha dado el resultado de la parada de todas. Se ha pedido la parada máquina por máquina y nada está confirmado: mire cada máquina y use su parada física."), color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
+        if (report != null) {
+            if (report.machines.isEmpty()) Text(tr("El servidor no tiene ninguna máquina que pueda parar."), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
+            report.machines.forEach { m ->
+                val color = when { m.outcome == "stopped" -> Forge.Green; m.outcome == "idle" -> Forge.Dim; m.outcome == "asked" -> Forge.Orange; else -> Forge.Danger }
+                Text("${m.name}: ${stopWord(m)}" + if (!m.fine && m.detail.isNotEmpty()) " (${m.detail})" else "", color = color, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(tr("Es una parada por programa, no una parada de emergencia física. Mire las máquinas."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        }
+        TextButton({ model.dismissStopAll() }) { Text(tr("Cerrar")) }
+    }
+}

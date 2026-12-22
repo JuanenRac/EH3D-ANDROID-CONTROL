@@ -8,6 +8,8 @@
 package es.electrohobby3d.eh3d.network
 
 import es.electrohobby3d.eh3d.BuildConfig
+import es.electrohobby3d.eh3d.model.StopAllReport
+import es.electrohobby3d.eh3d.model.parseStopAll
 import es.electrohobby3d.eh3d.model.BambuCertificate
 import es.electrohobby3d.eh3d.model.HoldTicket
 import es.electrohobby3d.eh3d.model.HoldToRun
@@ -160,10 +162,11 @@ open class Eh3dApi(
     }
 
     /** One try: the connection is made first, so a failure there is known to have sent nothing. */
-    private suspend fun once(path: String, method: String, body: String?): String = withContext(Dispatchers.IO) {
+    private suspend fun once(path: String, method: String, body: String?, readTimeoutS: Int = settings.timeoutS): String = withContext(Dispatchers.IO) {
         val connection = try { URL(origin.trimEnd('/') + "/api/v1" + path).openConnection() as HttpURLConnection } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
         try {
             configure(connection, method, body)
+            connection.readTimeout = readTimeoutS * 1000
             ServerTrust.prepare(connection, connection.url.host)
             try { connection.connect() } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
             if (body != null) try { connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
@@ -229,6 +232,9 @@ open class Eh3dApi(
     }
 
     private fun q(value: String) = URLEncoder.encode(value, "UTF-8")
+
+    /** Longer than the server can wait for a machine (its setting goes up to 60 s, plus 12 s). */
+    private val STOP_ALL_WAIT_S = 75
 
     suspend fun health(): String = JSONObject(call("/health")).optString("version")
 
@@ -370,6 +376,13 @@ open class Eh3dApi(
         MachineSafety.stopNotDelivered(answer)?.let(notDelivered)
         return true
     }
+
+    /**
+     * The stop of every machine the server drives (`POST /stop-all`): one request, sent once, and the report of how each machine ended. The answer may take as long as the server waits for the
+     * slowest machine, so it is given longer than the other requests; a server that cannot be reached fails at the connection, as fast as always.
+     */
+    suspend fun stopEverything(): StopAllReport =
+        parseStopAll(once("/stop-all", "POST", "{}", maxOf(settings.timeoutS, STOP_ALL_WAIT_S))) ?: throw ApiException(200, "bad_json", "the answer is not a stop report")
 
     /** One stop, sent once more when it got no answer. */
     private suspend fun sendStop(path: String): String =
