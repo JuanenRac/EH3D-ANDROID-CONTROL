@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.9` |
 | Reifegrad | Gerüst |
-| Tests | 632 Unit-Tests auf der JVM |
+| Tests | 652 Unit-Tests auf der JVM |
 | Technologie-Stack | Kotlin, Jetpack Compose |
 | Auf echter Hardware | Noch nicht: Die App wurde nicht auf einem Telefon, gegen einen echten Server oder mit einer Maschine ausgeführt; als Erstes ist die Anmeldung am EH3D-SERVER der Werkstatt zu versuchen. |
 

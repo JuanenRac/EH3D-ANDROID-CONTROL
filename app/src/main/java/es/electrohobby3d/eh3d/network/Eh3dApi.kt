@@ -8,6 +8,8 @@
 package es.electrohobby3d.eh3d.network
 
 import es.electrohobby3d.eh3d.BuildConfig
+import es.electrohobby3d.eh3d.model.WorkCheck
+import es.electrohobby3d.eh3d.model.WorkChecks
 import es.electrohobby3d.eh3d.model.StopAllReport
 import es.electrohobby3d.eh3d.model.parseStopAll
 import es.electrohobby3d.eh3d.model.BambuCertificate
@@ -351,6 +353,8 @@ open class Eh3dApi(
 
     /** The jobs of the generic queue of the server (the newest first, at most 100): the ones that wait, run or are held are the ones the app shows. */
     suspend fun workJobs(): List<WorkJob> = parseWorkJobs(call("/work/jobs?limit=100"))
+    /** The travel check and the loosened rules of one job, from its view (`GET /work/jobs/{id}`). */
+    suspend fun workCheck(id: String): WorkCheck = WorkChecks.parse(call("/work/jobs/${q(id)}")) ?: throw ApiException(200, "bad_json", "the answer is not a job")
 
     /**
      * The route of the server that starts a job of the queue. No screen of the app calls it: a phone never sets a machine going. With [hash] the start names the hash that was shown, so a job that
