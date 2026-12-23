@@ -9,6 +9,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
     val color = if (w.latched) Forge.Danger else if (busy) Forge.Amber else Forge.Green
     val word = if (w.latched) tr("Bloqueada") else if (busy) tr("Trabajando") else tr("Libre")
     var pending by remember { mutableStateOf<Pending?>(null) }
+    val context = LocalContext.current
     Card(accent = color) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Light(color, live = busy && !w.latched)
@@ -174,7 +176,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         when (ask.ask) {
             Ask.Release -> AskAgain(
                 tr("Soltar el enclavamiento"), tr("¿Soltar el enclavamiento de esta máquina? Compruebe antes que es seguro volver a trabajar."), tr("SOLTAR"), tr("No soltar"), true,
-                onConfirm = { pending = null; model.releaseWork(w) }, onDismiss = { pending = null },
+                onConfirm = { pending = null; context.withPhoneLock(model) { model.releaseWork(w) } }, onDismiss = { pending = null },
             )
             Ask.Cancel -> AskAgain(
                 tr("Cancelar"), tr("¿Cancelar este trabajo?") + (job?.let { j -> "\n\n" + j.name.ifBlank { j.id } } ?: ""), tr("Cancelar"), tr("No cancelar"), true,

@@ -43,6 +43,7 @@ import es.electrohobby3d.eh3d.update.AppUpdateViewModel
 
 @Composable
 fun MorePage(model: Eh3dViewModel) {
+    val context = LocalContext.current
     val updates: AppUpdateViewModel = viewModel()
     val state by updates.state.collectAsState()
     LaunchedEffect(Unit) { model.loadSessions(); model.loadSwitches() }
@@ -101,19 +102,20 @@ fun MorePage(model: Eh3dViewModel) {
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Mostrar el resumen antes de enviar un trabajo"), Modifier.weight(1f), color = Forge.Text)
-                Switch(model.confirmStart, { model.chooseConfirmStart(it) })
+                Switch(model.confirmStart, { on -> if (on) model.chooseConfirmStart(true) else context.withPhoneLock(model) { model.chooseConfirmStart(false) } })
             }
             Text(tr("Activado por defecto: qué hace el trabajo, cuánto tarda, hasta dónde llegan los ejes y qué parece mal, con un botón para enviarlo. Desactivado: se envía sin preguntar."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Ignorar los toques cuando otra app se dibuja encima"), Modifier.weight(1f), color = Forge.Text)
-                Switch(model.filterObscured, { model.chooseFilterObscured(it) })
+                Switch(model.filterObscured, { on -> if (on) model.chooseFilterObscured(true) else context.withPhoneLock(model) { model.chooseFilterObscured(false) } })
             }
             Text(tr("Activado por defecto. Otra app no puede pulsar por usted las órdenes Bambu tapando la pantalla; los botones de parada funcionan siempre."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Pedir el bloqueo del móvil (PIN, patrón o contraseña) antes de las órdenes Bambu"), Modifier.weight(1f), color = Forge.Text)
-                Switch(model.askPhoneLock, { model.chooseAskPhoneLock(it) })
+                Text(tr("Pedir el desbloqueo del móvil (huella, cara o PIN) antes de quitar un bloqueo de parada, mover a mano, probar el láser, cambiar ajustes de seguridad y las órdenes Bambu"), Modifier.weight(1f), color = Forge.Text)
+                Switch(model.askPhoneLock, { on -> if (on) model.chooseAskPhoneLock(true) else context.withPhoneLock(model) { model.chooseAskPhoneLock(false) } })
             }
-            Text(tr("Activado por defecto. Si el móvil no tiene bloqueo, no se pregunta nada."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Text(tr("Activado por defecto. Parar nunca pide desbloqueo. Desactivarlo también lo pide."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            if (context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != true) Text(tr("Este móvil no tiene bloqueo de pantalla: desde él no se puede quitar un bloqueo de parada, mover a mano, probar el láser, cambiar ajustes de seguridad ni dar órdenes Bambu. Parar funciona siempre. Ponga un bloqueo de pantalla en los ajustes del móvil."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Mostrar los avisos en la pantalla bloqueada"), Modifier.weight(1f), color = Forge.Text)
                 Switch(model.noticesOnLockScreen, { model.chooseNoticesOnLockScreen(it) })

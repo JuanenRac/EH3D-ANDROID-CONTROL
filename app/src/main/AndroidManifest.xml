@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the fingerprint or face of the phone's own unlock, asked before a release, a move by hand or a change of safety -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- To know whether the phone is on the workshop Wi-Fi or on mobile data. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Alerts of a machine that stops or waits for the operator. -->

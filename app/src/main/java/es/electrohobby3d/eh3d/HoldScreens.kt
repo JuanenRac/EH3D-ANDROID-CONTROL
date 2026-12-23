@@ -4,6 +4,8 @@
 // GPL-3.0-or-later - see LICENSE
 package es.electrohobby3d.eh3d
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +60,7 @@ fun HoldSettingsCard(model: Eh3dViewModel) {
     var pct by remember(now) { mutableStateOf(HoldSettings.number(now.firePct)) }
     var seconds by remember(now) { mutableStateOf(HoldSettings.number(now.fireSeconds)) }
     var said by remember { mutableStateOf("") }
+    val context = LocalContext.current
     Card {
         Title(tr("Mover a mano y disparo de prueba"))
         Text(tr("El servidor limita cada movimiento y cada disparo con sus propios topes."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
@@ -69,9 +72,9 @@ fun HoldSettingsCard(model: Eh3dViewModel) {
             OutlinedButton({
                 val next = HoldSettings.of(steps, feed, pct, seconds)
                 if (next == null) said = tr("Algún valor no es válido: tres pasos de 0,001 a 1000 mm, avance de 1 a 30000 mm/min, duración de 0,01 a 10 s y potencia de 0,1 a 100 %.")
-                else { model.chooseHoldSettings(next); said = tr("Ajustes guardados.") }
+                else context.withPhoneLock(model) { model.chooseHoldSettings(next); said = tr("Ajustes guardados.") }
             }) { Text(tr("Guardar los ajustes")) }
-            TextButton({ model.chooseHoldSettings(HoldSettings()); said = tr("Ajustes guardados.") }) { Text(tr("Valores por defecto")) }
+            TextButton({ context.withPhoneLock(model) { model.chooseHoldSettings(HoldSettings()); said = tr("Ajustes guardados.") } }) { Text(tr("Valores por defecto")) }
         }
         if (said.isNotEmpty()) Text(said, color = Forge.Amber, style = MaterialTheme.typography.bodySmall)
     }
@@ -86,7 +89,9 @@ fun HoldBlock(w: WorkMachine, model: Eh3dViewModel) {
     val jog = HoldToRun.jogs(w.plugin)
     val fire = HoldToRun.fires(w.plugin)
     if ((!jog && !fire) || !model.canOperate || w.latched) return
-    var confirmed by remember(w.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val confirmed = w.id in model.handUnlocked
+    DisposableEffect(w.id) { onDispose { model.lockHand(w.id) } }
     var asking by remember(w.id) { mutableStateOf(false) }
     val hs = model.holdSettings
     var step by remember(w.id, hs) { mutableStateOf(hs.stepsMm[1]) }
@@ -121,14 +126,14 @@ fun HoldBlock(w: WorkMachine, model: Eh3dViewModel) {
                 up = { model.holdUp() },
             )
         }
-        TextButton({ model.holdUp(); confirmed = false }) { Text(tr("Terminar")) }
+        TextButton({ model.holdUp(); model.lockHand(w.id) }) { Text(tr("Terminar")) }
     }
     if (asking) {
         AskAgain(
             if (jog) tr("Mover a mano") else tr("Disparo de prueba"),
             if (jog) tr("¿Mover la máquina a mano desde el móvil? Compruebe que nadie está en la zona de trabajo y que ve la máquina.") else tr("¿Disparar el láser desde el móvil? Compruebe que la tapa está cerrada, que el aire funciona y que ve la máquina."),
             tr("CONFIRMAR"), tr("Cancelar"), true,
-            onConfirm = { asking = false; confirmed = true }, onDismiss = { asking = false },
+            onConfirm = { asking = false; context.withPhoneLock(model) { model.unlockHand(w.id) } }, onDismiss = { asking = false },
         )
     }
 }

@@ -10,6 +10,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,13 +92,14 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
     var openPlugin by remember { mutableStateOf<String?>(null) }
     val known = remember { EmbeddedContract.get().settings.map { it.key }.toSet() }
     val role = model.login?.role.orEmpty()
+    val context = LocalContext.current
 
     /** A change a person asked for: a risky setting is asked first (and then sent with the confirmation the server may want); the rest goes straight. */
     val ask: (Setting, Any?) -> Unit = { setting, value ->
         if (isHighRisk(setting)) {
             pending = PendingChange(setting, value, false)
         } else {
-            model.changeSetting(setting, value, setting.confirmWhenLooser) { pending = PendingChange(setting, value, true) }
+            context.withPhoneLock(model) { model.changeSetting(setting, value, setting.confirmWhenLooser) { pending = PendingChange(setting, value, true) } }
         }
     }
 
@@ -157,7 +159,7 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
             asked.setting.key, text + "\n\n" + asked.setting.key + " = " + saidValue(asked.value), st("ssc_confirm"), st("ssc_cancel"), true,
             onConfirm = {
                 pending = null
-                model.changeSetting(asked.setting, asked.value, asked.weak || asked.setting.confirmWhenLooser) { pending = PendingChange(asked.setting, asked.value, true) }
+                context.withPhoneLock(model) { model.changeSetting(asked.setting, asked.value, asked.weak || asked.setting.confirmWhenLooser) { pending = PendingChange(asked.setting, asked.value, true) } }
             },
             onDismiss = { pending = null },
         )

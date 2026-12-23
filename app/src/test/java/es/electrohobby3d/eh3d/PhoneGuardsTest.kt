@@ -143,11 +143,34 @@ class PhoneGuardsTest {
         assertEquals(7, found)
     }
 
-    @Test fun thePhonesLockIsAskedByDefaultOnlyWhenThePhoneHasOne() {
+    @Test fun thePhonesLockIsAskedByDefaultAndAPhoneWithNoLockIsRefused() {
         assertTrue(PhoneLock.ASK_BY_DEFAULT)
-        assertTrue(PhoneLock.needed(enabled = true, deviceSecure = true))
-        assertFalse(PhoneLock.needed(enabled = true, deviceSecure = false))
-        assertFalse(PhoneLock.needed(enabled = false, deviceSecure = true))
+        val text = javaClass.classLoader!!.getResource("shared-cases/lock_cases.json")!!.readText()
+        val cases = org.json.JSONArray(text)
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            assertEquals(c.toString(), c.getString("gate"), PhoneLock.gate(c.getBoolean("enabled"), c.getBoolean("secure")).name.lowercase())
+        }
+    }
+
+    private fun screenLines(): List<String> = File("src/main/java/es/electrohobby3d/eh3d").listFiles { f -> f.name.endsWith("Screens.kt") }!!.flatMap { it.readLines(Charsets.UTF_8) }
+
+    @Test fun everyReleaseMoveByHandAndChangeOfSafetyOnAScreenIsBehindThePhonesLock() {
+        val guarded = listOf("model.releaseWork(", "model.unlockHand(", "model.changeSetting(", "model.setSpindle(", "model.chooseHoldSettings(", "model.chooseConfirmStart(false)",
+            "model.chooseFilterObscured(false)", "model.chooseAskPhoneLock(false)", "ServerTrust.forget(", "ServerTrust.choosePinning(false)", "model.laserAdjust(", "model.bambuForgetCertificate(")
+        val lines = screenLines()
+        for (call in guarded) {
+            val found = lines.filter { call in it }
+            assertTrue("$call is not on any screen", found.isNotEmpty())
+            found.forEach { assertTrue("not behind the lock: ${it.trim()}", "withPhoneLock" in it) }
+        }
+    }
+
+    @Test fun noStopEverAsksForThePhonesLock() {
+        val stops = listOf("model.emergencyStop(", "model.emergencyStopAll(", "model.emergencyStopWork(", "model.holdUp(", "model.pause(", "model.cancel(", "model.cancelWorkJob(")
+        val lines = screenLines()
+        for (call in stops) lines.filter { call in it }.forEach { assertTrue("a stop behind the lock: ${it.trim()}", "withPhoneLock" !in it) }
+        assertTrue(lines.any { "model.emergencyStopAll(" in it })
     }
 
     @Test fun theNoticesShowOnTheLockedScreenByDefaultAndCanBeHidden() {
