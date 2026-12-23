@@ -47,12 +47,12 @@ class Eh3dActivity : ComponentActivity() {
         go?.invoke(result.resultCode == RESULT_OK)
     }
 
-    /** Runs [action] after the phone's own unlock when [PhoneLock] asks for it; a cancelled unlock runs nothing, and a phone with no screen lock is refused. Both are said on the screen. */
+    /** Runs [action] after the phone's own unlock when [PhoneLock] asks for it; a cancelled unlock runs nothing and says so; a phone with no screen lock is warned and asked to confirm. */
     fun withPhoneLock(model: Eh3dViewModel, action: () -> Unit) {
         val keyguard = getSystemService(KeyguardManager::class.java)
         when (PhoneLock.gate(model.askPhoneLock, keyguard?.isDeviceSecure == true)) {
             LockGate.Run -> action()
-            LockGate.Refuse -> model.lockRefused()
+            LockGate.Confirm -> model.askWithoutLock(action)
             LockGate.Ask -> unlock(model, keyguard, action)
         }
     }
@@ -140,4 +140,8 @@ private fun Root(model: Eh3dViewModel) {
         }
     }
     if (model.phase == Phase.SignedIn) ServerUpdateNotice(model, updates)
+    // a phone with no screen lock: the order waits for this confirmation instead of the unlock
+    model.withoutLock?.let { action ->
+        AskAgain(tr("Sin bloqueo de pantalla"), tr("Este móvil no tiene bloqueo de pantalla (PIN, patrón, huella o cara): cualquiera que lo coja puede hacer esto. Se recomienda poner uno en los ajustes del móvil. ¿Continuar de todos modos?"), tr("CONFIRMAR"), tr("Cancelar"), true, onConfirm = { model.dismissWithoutLock(); action() }, onDismiss = { model.dismissWithoutLock() })
+    }
 }

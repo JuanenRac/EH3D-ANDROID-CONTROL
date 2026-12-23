@@ -115,7 +115,7 @@ fun MorePage(model: Eh3dViewModel) {
                 Switch(model.askPhoneLock, { on -> if (on) model.chooseAskPhoneLock(true) else context.withPhoneLock(model) { model.chooseAskPhoneLock(false) } })
             }
             Text(tr("Activado por defecto. Parar nunca pide desbloqueo. Desactivarlo también lo pide."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
-            if (context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != true) Text(tr("Este móvil no tiene bloqueo de pantalla: desde él no se puede quitar un bloqueo de parada, mover a mano, probar el láser, cambiar ajustes de seguridad ni dar órdenes Bambu. Parar funciona siempre. Ponga un bloqueo de pantalla en los ajustes del móvil."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+            if (context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != true) Text(tr("Este móvil no tiene bloqueo de pantalla: en lugar del desbloqueo solo se pide confirmar en la pantalla. Se recomienda poner uno en los ajustes del móvil."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Mostrar los avisos en la pantalla bloqueada"), Modifier.weight(1f), color = Forge.Text)
                 Switch(model.noticesOnLockScreen, { model.chooseNoticesOnLockScreen(it) })

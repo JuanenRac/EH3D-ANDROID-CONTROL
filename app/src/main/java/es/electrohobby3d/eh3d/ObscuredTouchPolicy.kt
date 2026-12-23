@@ -108,16 +108,16 @@ fun ObscuredDialogGuard() {
     }
 }
 
-/** What happens with an order behind the phone's own lock: it runs at once, it waits for the unlock, or it is refused. */
-enum class LockGate { Run, Ask, Refuse }
+/** What happens with an order behind the phone's own lock: it runs at once, it waits for the unlock, or (a phone with no lock) it waits for a confirmation on the screen. */
+enum class LockGate { Run, Ask, Confirm }
 
 /**
  * The phone's own unlock (fingerprint, face, PIN, pattern or password) asked before what releases a stop latch, moves a machine by hand, test-fires a laser, changes a setting of safety or orders a
- * Bambu printer. On by default, and switching it off asks for it too. A phone with no screen lock is refused those (nothing proves who holds it). A stop is never asked.
+ * Bambu printer. On by default, and switching it off asks for it too. A phone with no screen lock is warned and asked to confirm on the screen instead. A stop is never asked.
  */
 object PhoneLock {
     const val ASK_BY_DEFAULT = true
     const val SWITCH = "ask_phone_lock"
 
-    fun gate(enabled: Boolean, deviceSecure: Boolean): LockGate = if (!enabled) LockGate.Run else if (deviceSecure) LockGate.Ask else LockGate.Refuse
+    fun gate(enabled: Boolean, deviceSecure: Boolean): LockGate = if (!enabled) LockGate.Run else if (deviceSecure) LockGate.Ask else LockGate.Confirm
 }

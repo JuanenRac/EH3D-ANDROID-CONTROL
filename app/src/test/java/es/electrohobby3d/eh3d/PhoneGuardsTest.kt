@@ -143,7 +143,7 @@ class PhoneGuardsTest {
         assertEquals(7, found)
     }
 
-    @Test fun thePhonesLockIsAskedByDefaultAndAPhoneWithNoLockIsRefused() {
+    @Test fun thePhonesLockIsAskedByDefaultAndAPhoneWithNoLockIsAskedToConfirm() {
         assertTrue(PhoneLock.ASK_BY_DEFAULT)
         val text = javaClass.classLoader!!.getResource("shared-cases/lock_cases.json")!!.readText()
         val cases = org.json.JSONArray(text)
