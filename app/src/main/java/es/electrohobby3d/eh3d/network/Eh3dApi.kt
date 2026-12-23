@@ -69,7 +69,11 @@ import es.electrohobby3d.eh3d.model.parseSessions
 import es.electrohobby3d.eh3d.model.parseWorkMachines
 import es.electrohobby3d.eh3d.model.readCapped
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -153,6 +157,24 @@ open class Eh3dApi(
     }
 
     private fun forgetToken() { token = ""; lifeTotalS = 0; expiresAtMs = 0 }
+
+    /**
+     * Listens to one stream of events until it ends; [onMessage] is called for every message. Cancelling the caller closes the socket. A refusal never forgets the token: the ordinary requests decide that.
+     */
+    @OptIn(InternalCoroutinesApi::class)
+    suspend fun listen(kind: LiveKind, onMessage: () -> Unit): Unit = withContext(Dispatchers.IO) {
+        val stream = LiveStream(origin, token, kind, "EH3D-ANDROID-CONTROL/${BuildConfig.VERSION_NAME}", settings.timeoutS)
+        // a blocked read does not see a cancel: closing the socket ends it
+        val closer = currentCoroutineContext().job.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { stream.close() }
+        try {
+            stream.open()
+            ensureActive()
+            stream.read(onMessage)
+        } finally {
+            closer.dispose()
+            stream.close()
+        }
+    }
 
     private fun configure(connection: HttpURLConnection, method: String, body: String?) {
         connection.requestMethod = method
