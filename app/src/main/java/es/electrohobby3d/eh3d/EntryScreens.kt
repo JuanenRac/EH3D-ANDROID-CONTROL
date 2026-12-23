@@ -109,10 +109,9 @@ fun RestoringScreen() {
 /** The address of the server and, when it has no user yet, the first administrator; then the sign-in. */
 @Composable
 fun EntryScreen(model: Eh3dViewModel) {
-    val savedHost = remember { model.savedOrigin().removePrefix("http://").removePrefix("https://").substringBefore(':') }
-    val savedPort = remember { model.savedOrigin().substringAfterLast(':', "18200").takeIf { it.all(Char::isDigit) && it.isNotEmpty() } ?: "18200" }
-    var host by rememberSaveable { mutableStateOf(savedHost) }
-    var port by rememberSaveable { mutableStateOf(savedPort) }
+    val saved = remember { ServerEndpoint.entryFields(model.savedOrigin()) }
+    var host by rememberSaveable { mutableStateOf(saved.first) }
+    var port by rememberSaveable { mutableStateOf(saved.second) }
     var name by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
@@ -179,9 +178,15 @@ fun EntryScreen(model: Eh3dViewModel) {
                             Spacer(Modifier.width(8.dp))
                             Text(tr("Recordarme en este teléfono"), color = Forge.Text)
                         }
+                        // the password goes to the address the fields name, or nowhere; the first administrator is made on the server that was looked at with Connect
+                        val target = ServerEndpoint.signInOrigin(host, port, model.savedOrigin())
+                        if (host.isNotBlank() && target == null && !ServerEndpoint.needsSecureConnection(host)) {
+                            Text(tr("La dirección del servidor no es válida (use una dirección de la red local o https://)."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+                        }
                         Button(
-                            onClick = { if (setup) model.firstSetup(code, name, password) else model.signIn(ServerEndpoint.fromHostAndPort(host, port)?.origin ?: model.origin, name, password, remember) },
-                            enabled = name.isNotBlank() && password.length >= (if (setup) 8 else 1) && (!setup || code.isNotBlank()) && !working,
+                            onClick = { if (setup) model.firstSetup(code, name, password) else target?.let { model.signIn(it, name, password, remember) } },
+                            enabled = name.isNotBlank() && password.length >= (if (setup) 8 else 1) && (!setup || code.isNotBlank()) && !working &&
+                                target != null && (!setup || target == model.savedOrigin()),
                             modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
                         ) {
                             if (working && model.busy != Busy.Connecting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)

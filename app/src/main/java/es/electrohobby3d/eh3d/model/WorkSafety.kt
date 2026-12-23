@@ -123,9 +123,9 @@ object MachineSafety {
     /** Whether the release of a latch is offered: to an administrator only, for a machine that is held and whose plugin has a route for it. The screen asks twice. */
     fun canRelease(admin: Boolean, machine: WorkMachine): Boolean = admin && machine.interlocks.isNotEmpty() && releaseRoute(machine.plugin) != null
 
-    /** The jobs of the queue that belong to a machine and are not finished, the running ones first, then the held, then the queued in their place. */
+    /** The jobs of the queue that belong to a machine and are not finished, the running ones (and the ones whose stop the machine did not hear yet) first, then the held, then the queued in their place. */
     fun activeJobs(jobs: List<WorkJob>, machineId: String): List<WorkJob> {
-        val rank = mapOf("running" to 0, "paused" to 1, "queued" to 2)
+        val rank = mapOf("running" to 0, "stopping" to 0, "paused" to 1, "queued" to 2)
         return jobs.filter { it.machine == machineId && it.state in rank }.sortedWith(compareBy<WorkJob>({ rank.getValue(it.state) }, { it.position }))
     }
 

@@ -53,7 +53,11 @@ import es.electrohobby3d.eh3d.model.heldPrintBody
 import es.electrohobby3d.eh3d.model.phoneFileBody
 import es.electrohobby3d.eh3d.model.parseWorkJobs
 import es.electrohobby3d.eh3d.model.parsePreview
+import es.electrohobby3d.eh3d.model.FolderBranches
+import es.electrohobby3d.eh3d.model.FolderProjects
 import es.electrohobby3d.eh3d.model.HISTORY_ASK
+import es.electrohobby3d.eh3d.model.parseFolderBranches
+import es.electrohobby3d.eh3d.model.parseFolderProjects
 import es.electrohobby3d.eh3d.model.PrinterAccess
 import es.electrohobby3d.eh3d.model.PrinterHistory
 import es.electrohobby3d.eh3d.model.parsePrinterAccess
@@ -334,6 +338,16 @@ open class Eh3dApi(
     /** How the last prints of a printer went (`GET /printers/{id}/history?limit=`, contract `eh3d.printers.history/1`), the newest first. Read only. */
     suspend fun printerHistory(id: String): PrinterHistory =
         parsePrinterHistory(call("/printers/${q(id)}/history?limit=$HISTORY_ASK")) ?: throw ApiException(200, "bad_json", "the answer is not the history of a printer")
+
+    /**
+     * The project files (`.eh3d`) in the folder of the server (`GET /folder-projects`, contract `eh3d.project-list/1`), read only. A server whose folder is not set answers 409 `project_folder_off`; a folder
+     * that cannot be read, 500 `project_folder_unreadable`. An answer that is not the contract is `bad_json`.
+     */
+    suspend fun folderProjects(): FolderProjects = parseFolderProjects(call("/folder-projects")) ?: throw ApiException(200, "bad_json", "the answer is not the list of project files")
+
+    /** The branches of one project file of the folder, by the identifier inside the file (`GET /folder-projects/{id}/branches`). Read only. */
+    suspend fun folderBranches(id: String): FolderBranches =
+        parseFolderBranches(call("/folder-projects/${q(id).replace("+", "%20")}/branches")) ?: throw ApiException(200, "bad_json", "the answer is not the branches of a project file")
 
     /** The jobs of the generic queue of the server (the newest first, at most 100): the ones that wait, run or are held are the ones the app shows. */
     suspend fun workJobs(): List<WorkJob> = parseWorkJobs(call("/work/jobs?limit=100"))

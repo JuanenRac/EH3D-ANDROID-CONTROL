@@ -163,6 +163,12 @@ class SharedCasesTest {
     // ---- the address of the server
     @Test fun theAddressesAreJudgedAsEveryCaseSays() {
         val root = JSONObject(text("endpoint_cases"))
+        for (c in root.getJSONArray("sign_in").objects()) {
+            assertEquals(c.toString(), c.stringOrNull("origin"), ServerEndpoint.signInOrigin(c.getString("host"), c.getString("port"), c.getString("saved")))
+        }
+        for (c in root.getJSONArray("entry_fields").objects()) {
+            assertEquals(c.toString(), c.getString("host") to c.getString("port"), ServerEndpoint.entryFields(c.getString("origin")))
+        }
         for (c in root.getJSONArray("from_host_and_port").objects()) assertEquals(c.toString(), c.stringOrNull("origin"), ServerEndpoint.fromHostAndPort(c.getString("host"), c.getString("port"))?.origin)
         for (c in root.getJSONArray("parse").objects()) assertEquals(c.toString(), c.stringOrNull("origin"), ServerEndpoint.parse(c.getString("value"))?.origin)
         for (c in root.getJSONArray("private_lan").objects()) assertEquals(c.toString(), c.getBoolean("private"), ServerEndpoint.isPrivateLanHost(c.getString("host")))
