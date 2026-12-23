@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import es.electrohobby3d.eh3d.model.StopAllReport
+import es.electrohobby3d.eh3d.model.WorkCheck
+import es.electrohobby3d.eh3d.model.WorkChecks
 import es.electrohobby3d.eh3d.model.isTextProgram
 import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.BambuCertificate
@@ -191,6 +193,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var folder by mutableStateOf(FolderListing.IDLE); private set
     /** The jobs of the generic queue of the server (the ones of the machines of the plugins) and, for an administrator, the switches of security of the server that the app explains. */
     var workJobs by mutableStateOf(emptyList<WorkJob>()); private set
+    /** The travel check and the loosened rules of the jobs on screen, by job id; the view of a job does not change, so it is asked once. */
+    var workChecks by mutableStateOf(emptyMap<String, WorkCheck>()); private set
     var switches by mutableStateOf(emptyList<PolicySwitch>()); private set
     /** The page of the settings: the contract (the live one, or the copy of the app read-only), what became of each change and the key that is being saved. */
     var settingsView by mutableStateOf<LoadedContract?>(null); private set
@@ -373,7 +377,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         login = null
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
+        sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -715,6 +719,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                     workMachines = try { api.workMachines() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workMachines else emptyList() }   // a server without plugins has none
                     pnpNodes = if (workMachines.any { it.plugin == "pnp" }) (try { api.pnpNodes() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) pnpNodes else emptyList() }) else emptyList()   // 501 while the nodes are off
                     if (workMachines.isNotEmpty()) workJobs = try { api.workJobs() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workJobs else emptyList() }
+                    workChecks = readWorkChecks()
                     printers = try { PrinterListing(PrinterView.Listed, api.printers()) } catch (error: ApiException) { if (error.unauthorized) throw error else printersAfterFailure(printers, error.status, error.code) }
                     printerWords = if (printers.view == PrinterView.Listed) readPrinterWords(printers.printers) else emptyMap()
                 }
@@ -725,6 +730,16 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             if (error.unauthorized) { sessions.clear(); signOutQuietly() }
             else link = classifyFailure(error.status, error.code)?.let { link.failed(it, clock()) } ?: link.succeeded(clock())   // an answer of the server itself (a job that is gone) is a link that works
         }
+    }
+
+    /** Asks the view of the jobs not read yet; one that could not be read is asked again on the next look. A login that ended (401) is for the caller. */
+    private suspend fun readWorkChecks(): Map<String, WorkCheck> {
+        val out = LinkedHashMap<String, WorkCheck>()
+        workMachines.flatMap { WorkChecks.wanted(workJobs, it.id) }.forEach { job ->
+            val check = workChecks[job.id] ?: try { api.workCheck(job.id) } catch (error: ApiException) { if (error.unauthorized) throw error else null }
+            if (check != null) out[job.id] = check
+        }
+        return out
     }
 
     /**

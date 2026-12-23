@@ -35,6 +35,8 @@ import es.electrohobby3d.eh3d.model.Interlock
 import es.electrohobby3d.eh3d.model.MachineSafety
 import es.electrohobby3d.eh3d.model.PnpNode
 import es.electrohobby3d.eh3d.model.JobAuth
+import es.electrohobby3d.eh3d.model.WorkCheck
+import es.electrohobby3d.eh3d.model.WorkChecks
 import es.electrohobby3d.eh3d.model.WorkJob
 import es.electrohobby3d.eh3d.model.WorkMachine
 
@@ -146,6 +148,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
                     Column(Modifier.weight(1f)) {
                         Text(job.name.ifBlank { job.id }, color = Forge.Text)
                         Text(workJobWord(job), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+                        CheckLines(model.workChecks[job.id])
                         if (job.fromPhone) Text(tr("Enviado desde un móvil: solo se inicia en Studio o en el panel de la máquina."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                         if (job.toolpathSha256.isNotEmpty()) {
                             Text(trf("Código del trabajo: %s", MachineSafety.shortHash(job.toolpathSha256)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
@@ -154,6 +157,14 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
                     }
                     if (MachineSafety.canCancelJob(model.canOperate, job)) TextButton({ pending = Pending(Ask.Cancel, job) }) { Text(tr("Cancelar")) }
                 }
+            }
+        }
+        // the last finished check of a board stays on the card while it has something to warn of
+        WorkChecks.lastCheck(model.workJobs, w.id)?.let { job ->
+            val check = model.workChecks[job.id]
+            if (check?.warns == true) {
+                Text(trf("Última comprobación: %s", job.name.ifBlank { job.id }), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
+                CheckLines(check)
             }
         }
     }
@@ -171,6 +182,12 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
             )
         }
     }
+}
+
+/** The warnings of the travel check and of the loosened rules of a job. */
+@Composable
+private fun CheckLines(check: WorkCheck?) {
+    check?.let { c -> WorkChecks.lines(c).forEach { Text(it, color = Forge.Orange, style = MaterialTheme.typography.bodySmall) } }
 }
 
 /** The badge of the authorization of a job: green when the present hash is authorized, orange when nobody has authorized it or the authorization is for another hash. */

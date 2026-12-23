@@ -23,6 +23,9 @@ import es.electrohobby3d.eh3d.model.parseContract
 import es.electrohobby3d.eh3d.model.parseFleet
 import es.electrohobby3d.eh3d.model.parseTyped
 import es.electrohobby3d.eh3d.model.parseView
+import es.electrohobby3d.eh3d.model.parseWorkJobs
+import es.electrohobby3d.eh3d.model.WorkCheck
+import es.electrohobby3d.eh3d.model.WorkChecks
 import es.electrohobby3d.eh3d.model.reachLine
 import es.electrohobby3d.eh3d.model.startSummary
 import es.electrohobby3d.eh3d.model.tightenCeiling
@@ -123,6 +126,24 @@ class SharedCasesTest {
             val want = when (c.stringOrNull("failure")) { "unreachable" -> LinkFailure.Unreachable; "wrong_server" -> LinkFailure.WrongServer; else -> null }
             assertEquals(c.toString(), want, classifyFailure(c.getInt("status"), c.getString("code")))
         }
+    }
+
+    // ---- the travel check and the loosened rules of a job
+    @Test fun theChecksOfAJobAreReadAsEveryCaseSays() {
+        val root = JSONObject(text("work_check_cases"))
+        for (c in root.getJSONArray("views").objects()) {
+            val e = c.getJSONObject("expect")
+            val want = WorkCheck(e.getString("travel"), e.strings("looser"), e.getBoolean("passed"))
+            val got = WorkChecks.parse(c.getJSONObject("job").toString())
+            assertEquals(c.getString("name"), want, got)
+            val lines = (if (want.travel.isEmpty()) 0 else 1) + (if (want.looser.isEmpty()) 0 else 1)
+            assertEquals(c.getString("name"), lines, WorkChecks.lines(want).size)
+        }
+        for (c in root.getJSONArray("wanted").objects()) {
+            val jobs = parseWorkJobs(JSONObject().put("items", c.getJSONArray("jobs")).toString())
+            assertEquals(c.getString("name"), c.strings("expect"), WorkChecks.wanted(jobs, c.getString("machine")).map { it.id })
+        }
+        assertNull(WorkChecks.parse("<html>"))
     }
 
     // ---- a stop
