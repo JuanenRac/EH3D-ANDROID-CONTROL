@@ -91,6 +91,9 @@ import es.electrohobby3d.eh3d.model.Work
 import es.electrohobby3d.eh3d.model.SpindleInfo
 import es.electrohobby3d.eh3d.network.ApiException
 import es.electrohobby3d.eh3d.network.Eh3dApi
+import es.electrohobby3d.eh3d.network.LiveKind
+import es.electrohobby3d.eh3d.model.LiveRules
+import es.electrohobby3d.eh3d.model.keepListening
 import es.electrohobby3d.eh3d.network.Login
 import es.electrohobby3d.eh3d.network.Roles
 import kotlinx.coroutines.Job as Task
@@ -258,6 +261,10 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     val stack = mutableStateListOf<Page>(Page.Home)
     private var visible = true
     private var poller: Task? = null
+    private var listeners: List<Task> = emptyList()
+    private var listening: Eh3dApi? = null
+    private var streamsUp: Set<LiveKind> = emptySet()
+    @Volatile private var serverChanged = false
     private var lastStates = emptyMap<String, String>()
 
     val page: Page get() = stack.last()
@@ -366,6 +373,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut(everywhere: Boolean = false) {
         poller?.cancel()
+        stopListening()
         FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication())
         stopSearch()
         // the call that ends the session goes with the token that is being closed, not with the empty one set just below; a sign-out waits for nothing, so it is not tried again
@@ -666,7 +674,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun retryNow() { if (phase == Phase.SignedIn) poll() }
     fun dismissStopNote(machineId: String) { stopNotes = stopNotes.filter { it.machineId != machineId } }
     private fun clock(): Long = android.os.SystemClock.elapsedRealtime()
-    fun setVisible(value: Boolean) { visible = value; if (!value) { handUnlocked = emptySet(); withoutLock = null }; if (value && phase == Phase.SignedIn) poll() }
+    fun setVisible(value: Boolean) { visible = value; if (!value) { stopListening(); handUnlocked = emptySet(); withoutLock = null }; if (value && phase == Phase.SignedIn) poll() }
 
     // ---- the pages
     fun open(page: Page) {
@@ -690,12 +698,39 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     // ---- the watch: the fleet every second and a half while the app is in sight, and what the open page needs
     private fun poll() {
         poller?.cancel()
+        if (visible) listen()
         poller = viewModelScope.launch {
             while (phase == Phase.SignedIn) {
+                serverChanged = false
                 if (visible) refresh()
-                delay(if (visible) linkPolicy.retryDelayMs(link.failures) else 10_000)
+                val pace = if (visible) LiveRules.paceMs(streamsUp.size, linkPolicy.retryDelayMs(link.failures)) else 10_000L
+                var waited = 0L
+                do { delay(LiveRules.STEP_MS); waited += LiveRules.STEP_MS } while (!LiveRules.due(waited, pace, visible && serverChanged))
             }
         }
+    }
+
+    /** The live events of the server, only while the app is in sight: each one makes the next question come at once. */
+    private fun listen() {
+        val server = api
+        if (listening === server && listeners.any { it.isActive }) return
+        stopListening()
+        listening = server
+        // a set of its own for these streams: one that was stopped and ends late changes nothing of the next ones
+        val up = java.util.concurrent.ConcurrentHashMap.newKeySet<LiveKind>()
+        streamsUp = up
+        listeners = LiveKind.entries.map { kind ->
+            viewModelScope.launch {
+                keepListening({ onMessage -> server.listen(kind, onMessage) }, { answers -> if (answers) up.add(kind) else up.remove(kind) }, { serverChanged = true }, { delay(it) })
+            }
+        }
+    }
+
+    private fun stopListening() {
+        listeners.forEach { it.cancel() }
+        listeners = emptyList()
+        listening = null
+        streamsUp = emptySet()
     }
 
     private fun refreshNow() { if (phase == Phase.SignedIn) viewModelScope.launch { refresh() } }
@@ -776,7 +811,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {

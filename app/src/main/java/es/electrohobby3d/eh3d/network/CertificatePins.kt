@@ -138,6 +138,9 @@ object ServerTrust {
         if (connection is HttpsURLConnection) connection.sslSocketFactory = factory(pins, host)
     }
 
+    /** The same trust for a socket of its own (the streams of events). */
+    fun socketFactory(host: String): SSLSocketFactory = store?.takeIf { pinning }?.let { factory(it, host) } ?: SSLSocketFactory.getDefault() as SSLSocketFactory
+
     private fun systemManager(keyStore: KeyStore?): X509TrustManager {
         val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
         factory.init(keyStore)
