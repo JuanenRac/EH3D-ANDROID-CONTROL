@@ -9,6 +9,9 @@ package es.electrohobby3d.eh3d
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
@@ -37,21 +40,41 @@ class Eh3dActivity : ComponentActivity() {
     private val askNotices = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     // the order that waits for the phone's own lock; it runs only when the person unlocked
-    private var afterLock: (() -> Unit)? = null
+    private var afterLock: ((Boolean) -> Unit)? = null
     private val lockScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val go = afterLock
         afterLock = null
-        if (result.resultCode == RESULT_OK) go?.invoke()
+        go?.invoke(result.resultCode == RESULT_OK)
     }
 
-    /** Runs [action] after the phone's PIN, pattern or password when the switch asks for it and the phone has a lock; a cancelled lock runs nothing. */
-    fun withPhoneLock(enabled: Boolean, action: () -> Unit) {
+    /** Runs [action] after the phone's own unlock when [PhoneLock] asks for it; a cancelled unlock runs nothing and says so; a phone with no screen lock is warned and asked to confirm. */
+    fun withPhoneLock(model: Eh3dViewModel, action: () -> Unit) {
         val keyguard = getSystemService(KeyguardManager::class.java)
-        if (!PhoneLock.needed(enabled, keyguard?.isDeviceSecure == true)) { action(); return }
-        // the screen of the phone's own lock (PIN, pattern or password): no fingerprint or face is offered
+        when (PhoneLock.gate(model.askPhoneLock, keyguard?.isDeviceSecure == true)) {
+            LockGate.Run -> action()
+            LockGate.Confirm -> model.askWithoutLock(action)
+            LockGate.Ask -> unlock(model, keyguard, action)
+        }
+    }
+
+    private fun unlock(model: Eh3dViewModel, keyguard: KeyguardManager?, action: () -> Unit) {
+        val title = tr("Confirmar la orden")
+        val text = tr("Confirme con el desbloqueo del móvil.")
+        // from Android 11 the system's own question offers the fingerprint or the face, and always the PIN, pattern or password
+        if (Build.VERSION.SDK_INT >= 30) {
+            BiometricPrompt.Builder(this).setTitle(title).setDescription(text)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { action() }
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { model.lockNotConfirmed() }
+                })
+            return
+        }
+        // before that: the screen of the phone's own lock (PIN, pattern or password)
         @Suppress("DEPRECATION")
-        val intent = keyguard?.createConfirmDeviceCredentialIntent(tr("Confirmar la orden"), tr("Desbloquee con el PIN, el patrón o la contraseña del móvil.")) ?: return
-        afterLock = action
+        val intent = keyguard?.createConfirmDeviceCredentialIntent(title, text)
+        if (intent == null) { model.lockNotConfirmed(); return }
+        afterLock = { ok -> if (ok) action() else model.lockNotConfirmed() }
         lockScreen.launch(intent)
     }
 
@@ -89,7 +112,7 @@ fun Context.withPhoneLock(model: Eh3dViewModel, action: () -> Unit) {
     var context: Context? = this
     while (context is ContextWrapper && context !is Eh3dActivity) context = context.baseContext
     val activity = context as? Eh3dActivity
-    if (activity != null) activity.withPhoneLock(model.askPhoneLock, action) else if (!model.askPhoneLock) action()
+    if (activity != null) activity.withPhoneLock(model, action) else if (!model.askPhoneLock) action()
 }
 
 @Composable
@@ -117,4 +140,8 @@ private fun Root(model: Eh3dViewModel) {
         }
     }
     if (model.phase == Phase.SignedIn) ServerUpdateNotice(model, updates)
+    // a phone with no screen lock: the order waits for this confirmation instead of the unlock
+    model.withoutLock?.let { action ->
+        AskAgain(tr("Sin bloqueo de pantalla"), tr("Este móvil no tiene bloqueo de pantalla (PIN, patrón, huella o cara): cualquiera que lo coja puede hacer esto. Se recomienda poner uno en los ajustes del móvil. ¿Continuar de todos modos?"), tr("CONFIRMAR"), tr("Cancelar"), true, onConfirm = { model.dismissWithoutLock(); action() }, onDismiss = { model.dismissWithoutLock() })
+    }
 }

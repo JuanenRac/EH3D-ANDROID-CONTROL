@@ -651,13 +651,22 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         edit.apply()
     }
     fun chooseFilterObscured(value: Boolean) { filterObscured = value; preferences.edit().putBoolean(ObscuredTouchPolicy.SWITCH, value).apply() }
+    /** The machines whose move by hand or test fire was confirmed and unlocked; forgotten when the app leaves the screen. */
+    var handUnlocked by mutableStateOf(emptySet<String>()); private set
+    fun unlockHand(machineId: String) { handUnlocked = handUnlocked + machineId }
+    fun lockHand(machineId: String) { handUnlocked = handUnlocked - machineId }
+    /** The order that waits for a confirmation on a phone with no screen lock, or null. */
+    var withoutLock by mutableStateOf<(() -> Unit)?>(null); private set
+    fun askWithoutLock(action: () -> Unit) { withoutLock = action }
+    fun dismissWithoutLock() { withoutLock = null }
+    fun lockNotConfirmed() { message = tr("No se ha confirmado el desbloqueo: no se ha hecho nada.") }
     fun chooseAskPhoneLock(value: Boolean) { askPhoneLock = value; preferences.edit().putBoolean(PhoneLock.SWITCH, value).apply() }
     fun chooseNoticesOnLockScreen(value: Boolean) { noticesOnLockScreen = value; preferences.edit().putBoolean(Notifier.LOCK_SCREEN_SWITCH, value).apply() }
     /** Asks the server now instead of waiting for the next try (the waits grow while the server is away). */
     fun retryNow() { if (phase == Phase.SignedIn) poll() }
     fun dismissStopNote(machineId: String) { stopNotes = stopNotes.filter { it.machineId != machineId } }
     private fun clock(): Long = android.os.SystemClock.elapsedRealtime()
-    fun setVisible(value: Boolean) { visible = value; if (value && phase == Phase.SignedIn) poll() }
+    fun setVisible(value: Boolean) { visible = value; if (!value) { handUnlocked = emptySet(); withoutLock = null }; if (value && phase == Phase.SignedIn) poll() }
 
     // ---- the pages
     fun open(page: Page) {

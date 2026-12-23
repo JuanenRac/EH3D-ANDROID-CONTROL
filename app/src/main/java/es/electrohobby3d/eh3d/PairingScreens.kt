@@ -4,6 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 package es.electrohobby3d.eh3d
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,7 @@ fun hostOf(origin: String): String = runCatching { java.net.URI(origin.trim()).h
 @Composable
 fun PairingCard(model: Eh3dViewModel) {
     val host = hostOf(model.origin)
+    val context = LocalContext.current
     var text by remember { mutableStateOf("") }
     var pinning by remember { mutableStateOf(ServerTrust.pinning) }
     var kept by remember(host) { mutableStateOf(ServerTrust.pinsOf(host)) }
@@ -45,7 +47,7 @@ fun PairingCard(model: Eh3dViewModel) {
         Title(tr("Emparejar con el servidor"))
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Anclar el certificado del servidor"), Modifier.weight(1f), color = Forge.Text)
-            Switch(pinning, { pinning = it; ServerTrust.choosePinning(it) })
+            Switch(pinning, { on -> if (on) { pinning = true; ServerTrust.choosePinning(true) } else context.withPhoneLock(model) { pinning = false; ServerTrust.choosePinning(false) } })
         }
         Text(tr("Activado por defecto. Apagado, el móvil confía en las autoridades del sistema y no guarda la clave del servidor."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         if (host.isEmpty()) {
@@ -58,11 +60,13 @@ fun PairingCard(model: Eh3dViewModel) {
         }, modifier = Modifier.fillMaxWidth()) { Text(tr("Escanear el código QR con la cámara")) }
         OutlinedTextField(text, { text = it }, label = { Text(tr("Texto del código QR")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedButton({
-            if (ServerTrust.pair(host, text)) { said = tr("Emparejado: se aceptará el certificado con esa clave."); text = ""; kept = ServerTrust.pinsOf(host) }
-            else said = tr("Ese texto no es un código de emparejamiento de EH3D para este servidor.")
+            context.withPhoneLock(model) {
+                if (ServerTrust.pair(host, text)) { said = tr("Emparejado: se aceptará el certificado con esa clave."); text = ""; kept = ServerTrust.pinsOf(host) }
+                else said = tr("Ese texto no es un código de emparejamiento de EH3D para este servidor.")
+            }
         }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(tr("Emparejar")) }
         if (said.isNotEmpty()) Text(said, color = Forge.Amber, style = MaterialTheme.typography.bodySmall)
         kept.forEach { pin -> Text(pin, color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
-        if (kept.isNotEmpty()) TextButton({ ServerTrust.forget(host); kept = emptyList() }) { Text(tr("Olvidar el emparejamiento")) }
+        if (kept.isNotEmpty()) TextButton({ context.withPhoneLock(model) { ServerTrust.forget(host); kept = emptyList() } }) { Text(tr("Olvidar el emparejamiento")) }
     }
 }
