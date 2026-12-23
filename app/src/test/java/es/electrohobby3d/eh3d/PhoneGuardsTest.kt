@@ -153,7 +153,7 @@ class PhoneGuardsTest {
         }
     }
 
-    private fun screenLines(): List<String> = File("src/main/java/es/electrohobby3d/eh3d").listFiles { f -> f.name.endsWith("Screens.kt") }!!.flatMap { it.readLines(Charsets.UTF_8) }
+    private fun screenLines(): List<String> = File("src/main/java/es/electrohobby3d/eh3d").listFiles { f -> f.name.endsWith("Screens.kt") || f.name.endsWith("Screen.kt") }!!.flatMap { it.readLines(Charsets.UTF_8) }
 
     @Test fun everyReleaseMoveByHandAndChangeOfSafetyOnAScreenIsBehindThePhonesLock() {
         val guarded = listOf("model.releaseWork(", "model.unlockHand(", "model.changeSetting(", "model.setSpindle(", "model.chooseHoldSettings(", "model.chooseConfirmStart(false)",
