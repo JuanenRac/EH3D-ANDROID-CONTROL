@@ -22,6 +22,28 @@ data class ServerEndpoint(val origin: String) {
         }
 
         /**
+         * What the two fields of the entry screen show for a saved address. The scheme is written when it is https, so the field still says how the password travels.
+         */
+        fun entryFields(origin: String): Pair<String, String> {
+            if (origin.isBlank()) return "" to "18200"
+            val secure = origin.startsWith("https://", ignoreCase = true)
+            val rest = withoutScheme(origin)
+            val withPort = PORT_AT_END.matchEntire(rest)
+            val host = withPort?.groupValues?.get(1) ?: rest
+            val port = withPort?.groupValues?.get(2) ?: if (secure) "443" else "80"
+            return (if (secure) "https://$host" else host) to port
+        }
+
+        /**
+         * Where the password goes: the saved address only while the fields still show it, else the address they name. Null when they name none, and then nothing is sent:
+         * never a fall back to another server than the one typed.
+         */
+        fun signInOrigin(hostInput: String, portInput: String, saved: String): String? {
+            if (parse(saved) != null && entryFields(saved) == (hostInput.trim() to portInput.trim())) return saved
+            return fromHostAndPort(hostInput, portInput)?.origin
+        }
+
+        /**
          * True when what the person typed names a place outside the home network but does not ask for a secure connection: a public address or a name without "https://".
          * The app refuses to send the password that way, and the sign-in explains it instead of just staying disabled.
          */
@@ -47,6 +69,8 @@ data class ServerEndpoint(val origin: String) {
         private fun withoutScheme(source: String): String = source.replaceFirst(SCHEME, "")
 
         private val SCHEME = Regex("^https?://", RegexOption.IGNORE_CASE)
+
+        private val PORT_AT_END = Regex("""^(.*):(\d+)$""")
 
         // No leading zeros: some resolvers read "010.0.0.1" as octal, i.e. the public address 8.0.0.1.
         private val IPV4 = Regex("""^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$""")

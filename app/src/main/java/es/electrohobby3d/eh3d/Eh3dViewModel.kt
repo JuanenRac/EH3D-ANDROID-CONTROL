@@ -341,7 +341,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun doSignIn(address: String, name: String, password: String, remember: Boolean) {
-        if (api.token.isEmpty() && origin != address) { api = Eh3dApi(address, settings = connection); origin = address }
+        // signing in happens only while signed out: another address is another server, also while a kept session of the old one still waits to be tried
+        if (origin != address) { api = Eh3dApi(address, settings = connection); origin = address }
         val result = api.login(name.trim(), password)
         api.token = result.token
         login = result
