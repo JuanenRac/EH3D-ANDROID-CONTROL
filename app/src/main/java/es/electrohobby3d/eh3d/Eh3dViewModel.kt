@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import es.electrohobby3d.eh3d.model.StopAllReport
 import es.electrohobby3d.eh3d.model.isTextProgram
 import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.BambuCertificate
@@ -790,8 +791,39 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     /** The emergency stop of one machine: the server ends whatever is active on it at once, without waiting for the line it is sending; a stop that did not get there shows its error. */
     fun emergencyStop(machineId: String) = stopping(machineId) { api.stopMachine(machineId) }
 
-    /** The emergency stop of every machine the fleet lists, working or not: the last reading may be older than a job that has just started, and stopping an idle machine does no harm. */
-    fun emergencyStopAll() { fleet.machines.forEach { m -> stopping(m.id) { api.stopMachine(m.id) } } }
+    /** The report of the last stop of every machine; it stays on screen until the person closes it. */
+    var stopAll by mutableStateOf<StopAllReport?>(null)
+        private set
+    /** A stop of every machine was sent and its report has not come yet. */
+    var stopAllWaiting by mutableStateOf(false)
+        private set
+    /** The server gave no report: the machines were asked one by one and nothing is confirmed. */
+    var stopAllFailed by mutableStateOf(false)
+        private set
+
+    fun dismissStopAll() { stopAll = null; stopAllFailed = false }
+
+    /**
+     * Stops every machine the server drives, working or not, with one request whose answer says how each one ended. With no answer (or a server from before that route) every machine
+     * the phone knows is asked one by one, and the screen says that nothing is confirmed.
+     */
+    fun emergencyStopAll() {
+        val bench = fleet.machines
+        val others = workMachines
+        viewModelScope.launch {
+            stopAll = null
+            stopAllFailed = false
+            stopAllWaiting = true
+            try {
+                stopAll = api.stopEverything()
+            } catch (error: ApiException) {
+                bench.forEach { m -> emergencyStop(m.id) }
+                others.forEach { w -> emergencyStopWork(w) }
+                stopAllFailed = true
+            } finally { stopAllWaiting = false }
+            refreshNow()
+        }
+    }
 
     /** A stop: when the server takes it a note follows what the fleet says next; when it does not get there the person is told plainly that the machine was NOT stopped. */
     private fun stopping(machineId: String?, work: suspend () -> Unit) {
