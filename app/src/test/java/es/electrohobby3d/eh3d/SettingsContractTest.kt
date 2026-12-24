@@ -76,7 +76,7 @@ class SettingsContractTest {
 
     @Test fun theCopyIsTheContractOfTheServerWith140SettingsInSeventeenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(148, copy.settings.size)
+        assertEquals(149, copy.settings.size)
         assertEquals(17, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
