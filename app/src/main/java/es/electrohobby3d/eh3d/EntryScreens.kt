@@ -118,6 +118,8 @@ fun EntryScreen(model: Eh3dViewModel) {
     var code by rememberSaveable { mutableStateOf("") }
     var remember by rememberSaveable { mutableStateOf(model.rememberMe) }
     var visible by rememberSaveable { mutableStateOf(false) }
+    // the code of the second step is never saved: not on the phone and not in the saved state of the screen
+    var otp by remember { mutableStateOf("") }
     val setup = model.phase == Phase.FirstSetup
     val working = model.busy != Busy.No
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A1E08), Forge.Background, Forge.Background)))) {
@@ -134,12 +136,12 @@ fun EntryScreen(model: Eh3dViewModel) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
-                            value = host, onValueChange = { host = it.trim() }, modifier = Modifier.weight(1f), singleLine = true,
+                            value = host, onValueChange = { host = it.trim(); model.forgetCodeAsked() }, modifier = Modifier.weight(1f), singleLine = true,
                             label = { Text(tr("Servidor")) }, placeholder = { Text("192.0.2.10") }, leadingIcon = { Icon(Icons.Filled.Dns, null) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         )
                         OutlinedTextField(
-                            value = port, onValueChange = { port = it.filter(Char::isDigit).take(5) }, modifier = Modifier.width(96.dp), singleLine = true,
+                            value = port, onValueChange = { port = it.filter(Char::isDigit).take(5); model.forgetCodeAsked() }, modifier = Modifier.width(96.dp), singleLine = true,
                             label = { Text(tr("Puerto")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
                     }
@@ -166,13 +168,19 @@ fun EntryScreen(model: Eh3dViewModel) {
                             Text(tr("El servidor aún no tiene usuarios. El código aparece en su consola al arrancar."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                             OutlinedTextField(code, { code = it.trim() }, Modifier.fillMaxWidth(), label = { Text(tr("Código de alta")) }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Lock, null) })
                         }
-                        OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth(), label = { Text(tr("Usuario")) }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Person, null) })
+                        OutlinedTextField(name, { name = it.trim(); model.forgetCodeAsked() }, Modifier.fillMaxWidth(), label = { Text(tr("Usuario")) }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Person, null) })
                         OutlinedTextField(
-                            value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            value = password, onValueChange = { password = it; model.forgetCodeAsked() }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                             label = { Text(tr("Contraseña")) }, leadingIcon = { Icon(Icons.Filled.Lock, null) },
                             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             trailingIcon = { IconButton(onClick = { visible = !visible }) { Icon(if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (visible) tr("Ocultar") else tr("Mostrar")) } },
+                        )
+                        val asksCode = !setup && model.codeAsked
+                        if (asksCode) OutlinedTextField(
+                            value = otp, onValueChange = { otp = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text(tr("Código de la app de autenticación o código de recuperación")) }, leadingIcon = { Icon(Icons.Filled.Lock, null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         )
                         if (!setup) Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Checkbox) { remember = !remember }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = remember, onCheckedChange = null)
@@ -184,7 +192,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                         if (host.isNotBlank() && target == null && !ServerEndpoint.needsSecureConnection(host)) {
                             Text(tr("La dirección del servidor no es válida (use una dirección de la red local o https://)."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                         }
-                        val send = { if (setup) model.firstSetup(code, name, password) else target?.let { model.signIn(it, name, password, remember) }; Unit }
+                        val send = { if (setup) model.firstSetup(code, name, password) else target?.let { model.signIn(it, name, password, remember, if (asksCode) otp else ""); otp = "" }; Unit }
                         var askPlain by remember(target) { mutableStateOf(false) }
                         val plain = target != null && ServerEndpoint.isPlain(target)
                         if (plain) Text(tr("Conexión sin cifrar (http://): la contraseña viajará en claro por la red local."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
@@ -197,7 +205,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                         )
                         Button(
                             onClick = { if (plain) askPlain = true else send() },
-                            enabled = name.isNotBlank() && password.length >= (if (setup) 8 else 1) && (!setup || code.isNotBlank()) && !working &&
+                            enabled = name.isNotBlank() && password.length >= (if (setup) 8 else 1) && (!setup || code.isNotBlank()) && (!asksCode || otp.isNotBlank()) && !working &&
                                 target != null && (!setup || target == model.savedOrigin()),
                             modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
                         ) {

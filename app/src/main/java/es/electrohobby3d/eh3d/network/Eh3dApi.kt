@@ -11,6 +11,9 @@ import es.electrohobby3d.eh3d.BuildConfig
 import es.electrohobby3d.eh3d.model.WorkCheck
 import es.electrohobby3d.eh3d.model.WorkChecks
 import es.electrohobby3d.eh3d.model.StopAllReport
+import es.electrohobby3d.eh3d.model.TwoStep
+import es.electrohobby3d.eh3d.model.TwoStepSetup
+import es.electrohobby3d.eh3d.model.TwoStepStatus
 import es.electrohobby3d.eh3d.model.parseStopAll
 import es.electrohobby3d.eh3d.model.BambuCertificate
 import es.electrohobby3d.eh3d.model.HoldTicket
@@ -309,15 +312,34 @@ open class Eh3dApi(
         call("/setup", "POST", JSONObject().put("code", code).put("name", name).put("password", password).toString())
     }
 
-    suspend fun login(name: String, password: String): Login {
-        // The single login of the server: the application it is for is kept with the login and in the audit.
-        val j = JSONObject(call("/auth/login", "POST", JSONObject().put("name", name).put("password", password).put("app", LOGIN_APP).toString()))
+    suspend fun login(name: String, password: String, code: String = ""): Login {
+        // The single login of the server: the application it is for is kept with the login and in the audit. [code] is the second step, sent only when the person typed one.
+        val body = JSONObject().put("name", name).put("password", password).put("app", LOGIN_APP)
+        if (code.isNotEmpty()) body.put("code", code)
+        val j = JSONObject(call("/auth/login", "POST", body.toString()))
         val expires = j.optLong("expires_s", 0)
         val result = Login(j.optString("token"), j.optString("name", name), j.optString("role", "viewer"), j.optString("session_id"), expires)
         token = result.token
         adoptLife(expires)
         return result
     }
+
+    // ---- two-step sign-in of the own account (`/auth/totp`)
+    private fun <T> read(value: T?): T = value ?: throw ApiException(200, "bad_json", "the answer is not what the route gives")
+
+    suspend fun totpStatus(): TwoStepStatus = read(TwoStep.parseStatus(call("/auth/totp")))
+
+    /** A secret for an authenticator app, after the password; nothing changes until a code of it is sent to [totpEnable]. */
+    suspend fun totpSetup(password: String): TwoStepSetup = read(TwoStep.parseSetup(call("/auth/totp/setup", "POST", JSONObject().put("password", password).toString())))
+
+    /** Turns the second step on with the first code of the app: the other logins of the person are closed; answers the recovery codes. */
+    suspend fun totpEnable(code: String): List<String> = read(TwoStep.parseRecovery(call("/auth/totp/enable", "POST", JSONObject().put("code", code).toString())))
+
+    suspend fun totpDisable(password: String, code: String) { call("/auth/totp/disable", "POST", JSONObject().put("password", password).put("code", code).toString()) }
+
+    /** New recovery codes; the earlier ones stop working. */
+    suspend fun totpRecoveryCodes(password: String, code: String): List<String> =
+        read(TwoStep.parseRecovery(call("/auth/totp/recovery-codes", "POST", JSONObject().put("password", password).put("code", code).toString())))
 
     /** Makes the login last again (`POST /auth/refresh`): the token stays the same; answers the seconds that are left. */
     suspend fun refresh(): Long {
