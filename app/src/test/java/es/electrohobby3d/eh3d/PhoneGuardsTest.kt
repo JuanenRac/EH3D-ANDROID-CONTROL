@@ -140,7 +140,7 @@ class PhoneGuardsTest {
                 if (!isStop) assertTrue("${file.name} has a dialog without ObscuredDialogGuard", window.contains("ObscuredDialogGuard()"))
             }
         }
-        assertEquals(7, found)
+        assertEquals(8, found)
     }
 
     @Test fun thePhonesLockIsAskedByDefaultAndAPhoneWithNoLockIsAskedToConfirm() {

@@ -190,7 +190,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                         if (plain) Text(tr("Conexión sin cifrar (http://): la contraseña viajará en claro por la red local."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                         if (askPlain) AlertDialog(
                             onDismissRequest = { askPlain = false },
-                            title = { Text(tr("¿Enviar la contraseña sin cifrar?")) },
+                            title = { ObscuredDialogGuard(); Text(tr("¿Enviar la contraseña sin cifrar?")) },
                             text = { Text(tr("Conexión sin cifrar (http://): la contraseña viajará en claro por la red local.")) },
                             confirmButton = { TextButton({ askPlain = false; send() }) { Text(tr("Enviar sin cifrar")) } },
                             dismissButton = { TextButton({ askPlain = false }) { Text(tr("Cancelar")) } },
