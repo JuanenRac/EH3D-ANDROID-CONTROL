@@ -136,6 +136,17 @@ class ConnectionTest {
         assertEquals(found, addCandidate(found, "x.local", 70_000))
     }
 
+    @Test fun `a server that announces HTTPS is written with its scheme, and plain HTTP is told apart`() {
+        val secure = addCandidate(emptyList(), "10.20.30.40", 443, true).single()
+        assertEquals("https://10.20.30.40:443", secure.label)
+        assertEquals("https://10.20.30.40", secure.address)
+        assertEquals("https://10.20.30.40:443", ServerEndpoint.signInOrigin(secure.address, secure.port.toString(), ""))
+        val plain = addCandidate(emptyList(), "10.20.30.40", 18200).single()
+        assertEquals("10.20.30.40", plain.address)
+        assertTrue(ServerEndpoint.isPlain(ServerEndpoint.signInOrigin(plain.address, "18200", "")!!))
+        assertFalse(ServerEndpoint.isPlain("https://cm5.local"))
+    }
+
     @Test fun `the list of candidates is short`() {
         var found = emptyList<Candidate>()
         for (i in 1..20) found = addCandidate(found, "h$i.local", 18200)

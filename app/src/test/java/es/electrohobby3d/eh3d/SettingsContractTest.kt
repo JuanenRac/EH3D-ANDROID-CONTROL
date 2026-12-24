@@ -74,10 +74,10 @@ class SettingsContractTest {
 
     // ---- the copy of the app
 
-    @Test fun theCopyIsTheContractOfTheServerWith140SettingsInSeventeenGroups() {
+    @Test fun theCopyIsTheContractOfTheServerWith154SettingsInEighteenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(148, copy.settings.size)
-        assertEquals(17, copy.groups.size)
+        assertEquals(154, copy.settings.size)
+        assertEquals(18, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
     }
@@ -111,9 +111,9 @@ class SettingsContractTest {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
         assertEquals(32, policy.size)
-        assertEquals(76, file.size)
-        assertEquals(40, copy.settings.count { it.write.via == "api" })
-        assertEquals(8, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })
+        assertEquals(78, file.size)
+        assertEquals(44, copy.settings.count { it.write.via == "api" })
+        assertEquals(11, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })
         assertTrue(policy.all { it.write.method == "PUT" && writePath(it) == "/auth/policy" && it.role == "admin" })
         assertTrue(file.all { it.write.path == null && it.write.file == "server.cfg" })
     }
@@ -122,7 +122,7 @@ class SettingsContractTest {
         for (s in copy.settings) assertEquals(s.key, s.write.via != "file", canWriteSetting("admin", s))
     }
 
-    @Test fun theCopyIsDrawnInItsSeventeenGroupsInOrder() {
+    @Test fun theCopyIsDrawnInItsEighteenGroupsInOrder() {
         val groups = groupSettings(copy)
         assertEquals(copy.groups.map { it.id }, groups.map { it.id })
         assertEquals(copy.settings.size, groups.sumOf { it.settings.size })
@@ -243,7 +243,7 @@ class SettingsContractTest {
 
     @Test fun twentySevenLimitsOfTheCopyCanOnlyBeMadeStricter() {
         val limits = copy.settings.filter { isTightenOnly(it) }
-        assertEquals(32, limits.size)
+        assertEquals(33, limits.size)
         assertEquals(limits, copy.settings.filter { it.write.mode == "tighten_only" })
         assertTrue(limits.all { it.write.via == "api" && it.write.stricter == "lower" && it.min != null && it.max != null && controlKind(it) == ControlKind.Number })
         assertTrue(copy.settings.none { it.write.mode != null && it.write.mode != "tighten_only" && it.write.mode != "any" })

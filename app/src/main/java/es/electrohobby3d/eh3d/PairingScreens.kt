@@ -31,8 +31,7 @@ import es.electrohobby3d.eh3d.network.ServerTrust
 fun hostOf(origin: String): String = runCatching { java.net.URI(origin.trim()).host.orEmpty() }.getOrDefault("")
 
 @Composable
-fun PairingCard(model: Eh3dViewModel) {
-    val host = hostOf(model.origin)
+fun PairingCard(model: Eh3dViewModel, host: String = hostOf(model.origin)) {
     val context = LocalContext.current
     var text by remember { mutableStateOf("") }
     var pinning by remember { mutableStateOf(ServerTrust.pinning) }
