@@ -32,6 +32,7 @@ class ServerErrorsContractTest {
         "bad_printer", "printer_exists", "printer_is_machine", "printers_full", "printers_off", "unknown_printer",
         "cutter_does_not_fit", "paths_changed", "bad_setting", "setting_not_writable", "settings_file", "settings_write_off", "setting_not_stricter", "machine_limit_looser",
         "phone_file_off", "phone_file_refused", "phone_start_refused", "laser_adjust_limit", "laser_adjust_off", "voice_off", "voice_failed", "update_pending", "project_folder_off", "project_folder_unreadable",
+        "totp_already_enabled", "totp_no_setup", "totp_not_enabled", "totp_required", "totp_invalid", "totp_used",
     )
 
     private fun load() { ServerErrors.install(table.readText(Charsets.UTF_8)) }
@@ -55,7 +56,7 @@ class ServerErrorsContractTest {
         load()
         val without = addedLater.filter { code -> ServerErrors.LANGUAGES.any { language -> ServerErrors.text(code, language) == null } }
         assertEquals(emptyList<String>(), without)
-        assertEquals(81, addedLater.size)
+        assertEquals(87, addedLater.size)
         assertEquals(addedLater.size, addedLater.toSet().size)
     }
 

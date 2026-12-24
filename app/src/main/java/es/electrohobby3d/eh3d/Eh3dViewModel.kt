@@ -95,6 +95,9 @@ import es.electrohobby3d.eh3d.network.LiveKind
 import es.electrohobby3d.eh3d.model.LiveRules
 import es.electrohobby3d.eh3d.model.keepListening
 import es.electrohobby3d.eh3d.network.Login
+import es.electrohobby3d.eh3d.model.TwoStep
+import es.electrohobby3d.eh3d.model.TwoStepStatus
+import es.electrohobby3d.eh3d.model.TwoStepUi
 import es.electrohobby3d.eh3d.network.Roles
 import kotlinx.coroutines.Job as Task
 import kotlinx.coroutines.delay
@@ -211,6 +214,10 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var busy by mutableStateOf(Busy.No); private set
     var origin by mutableStateOf(preferences.getString("origin", "") ?: ""); private set
     var login: Login? by mutableStateOf(null); private set
+    /** Whether the sign-in asks for the code of the second step. The code itself is never kept here or on the phone. */
+    var codeAsked by mutableStateOf(false); private set
+    /** The card of two-step sign-in of the account: in memory only, with the secret and the recovery codes while they are shown. */
+    var twoStep by mutableStateOf(TwoStepUi()); private set
     var fleet by mutableStateOf(Fleet.EMPTY); private set
     /** How the link to the server is: the failures in a row and when the last good answer came. What is on the screen is the last that was known. */
     var link by mutableStateOf(ServerLink()); private set
@@ -330,6 +337,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 val needed = probe.setupNeeded()
                 api = probe
                 origin = endpoint.origin
+                codeAsked = false
                 preferences.edit().putString("origin", origin).apply()
                 phase = if (needed) Phase.FirstSetup else Phase.SignedOut
                 message = null
@@ -345,17 +353,24 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun signIn(address: String, name: String, password: String, remember: Boolean) {
+    fun signIn(address: String, name: String, password: String, remember: Boolean, code: String = "") {
         viewModelScope.launch {
             busy = Busy.Working
-            try { doSignIn(address, name, password, remember) } catch (error: ApiException) { message = errorText(error) } finally { busy = Busy.No }
+            try { doSignIn(address, name, password, remember, TwoStep.clean(code)) } catch (error: ApiException) {
+                codeAsked = TwoStep.asksCode(codeAsked, error.status, error.code)
+                message = errorText(error)
+            } finally { busy = Busy.No }
         }
     }
 
-    private suspend fun doSignIn(address: String, name: String, password: String, remember: Boolean) {
+    /** The name, the password or the address changed: the code that was asked belonged to the sign-in before. */
+    fun forgetCodeAsked() { codeAsked = false }
+
+    private suspend fun doSignIn(address: String, name: String, password: String, remember: Boolean, code: String = "") {
         // signing in happens only while signed out: another address is another server, also while a kept session of the old one still waits to be tried
         if (origin != address) { api = Eh3dApi(address, settings = connection); origin = address }
-        val result = api.login(name.trim(), password)
+        val result = api.login(name.trim(), password, code)
+        codeAsked = false
         api.token = result.token
         login = result
         if (remember) sessions.save(origin, "token", result.token) else sessions.clear()   // only the token of the session is ever kept, and only when asked
@@ -383,6 +398,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         rememberMe = false
         api.token = ""
         login = null
+        codeAsked = false
+        twoStep = TwoStepUi()
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
         sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
@@ -468,6 +485,59 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
         }
     }
+
+    // ---- two-step sign-in of the own account
+    /** Reads whether the account has the second step. A server without it (404), or a login that may not ask (403), shows no card. */
+    fun loadTwoStep() {
+        viewModelScope.launch {
+            try {
+                val status = api.totpStatus()
+                if (login != null) twoStep = twoStep.copy(status = status)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (error.status == 403 || error.status == 404) twoStep = TwoStepUi()
+            }
+        }
+    }
+
+    private fun twoStepAsk(work: suspend () -> Unit) {
+        if (twoStep.busy) return
+        twoStep = twoStep.copy(busy = true, message = null)
+        viewModelScope.launch {
+            try { work() } catch (error: ApiException) {
+                if (error.unauthorized) { signOutQuietly(); return@launch }
+                twoStep = twoStep.copy(message = errorText(error))
+                when (error.code) {
+                    "totp_no_setup" -> twoStep = twoStep.copy(setup = null)
+                    "totp_already_enabled", "totp_not_enabled" -> { twoStep = twoStep.copy(setup = null); loadTwoStep() }
+                    // the answer was lost: ask the server what it did
+                    "unreachable" -> loadTwoStep()
+                }
+            } finally { twoStep = twoStep.copy(busy = false) }
+        }
+    }
+
+    fun twoStepBegin(password: String) = twoStepAsk { twoStep = twoStep.copy(setup = api.totpSetup(password)) }
+
+    fun twoStepEnable(code: String) = twoStepAsk {
+        val codes = api.totpEnable(TwoStep.clean(code))
+        twoStep = twoStep.copy(status = TwoStepStatus(true, codes.size), setup = null, recovery = codes)
+        loadSessions()   // the server closed the other logins
+    }
+
+    fun twoStepDisable(password: String, code: String) = twoStepAsk {
+        api.totpDisable(password, TwoStep.clean(code))
+        twoStep = twoStep.copy(status = TwoStepStatus(false, 0), recovery = emptyList())
+    }
+
+    fun twoStepNewCodes(password: String, code: String) = twoStepAsk {
+        val codes = api.totpRecoveryCodes(password, TwoStep.clean(code))
+        twoStep = twoStep.copy(status = TwoStepStatus(true, codes.size), recovery = codes)
+    }
+
+    fun twoStepCancel() { twoStep = twoStep.copy(setup = null, message = null) }
+
+    /** The person says the recovery codes are kept: they are not shown again. */
+    fun twoStepSaved() { twoStep = twoStep.copy(recovery = emptyList()) }
 
     // ---- the open logins
     fun loadSessions() {
@@ -811,7 +881,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {
@@ -1253,6 +1323,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private fun errorText(error: ApiException): String = when {
         error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeMismatch() -> tr("El certificado del servidor no es el que se guardó la primera vez: no se conecta.")
         error.status == 0 -> tr("No se alcanza el servidor. Compruebe la dirección y que el teléfono está en la misma red.")
+        error.code == "totp_required" -> tr("Introduzca el código de su aplicación de autenticación.")
+        error.code == "totp_invalid" -> tr("Ese código no es correcto.")
+        error.code == "totp_used" -> tr("Ese código ya se usó: espere al siguiente.")
         error.code == "bad_credentials" || error.code == "invalid_credentials" || error.status == 401 -> tr("Usuario o contraseña incorrectos.")
         error.code == "bad_setup" -> tr("El código de alta no es correcto.")
         error.code == "weak_password" -> tr("La contraseña debe tener de 8 a 128 caracteres.")

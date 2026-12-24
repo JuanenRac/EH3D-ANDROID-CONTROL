@@ -46,7 +46,7 @@ fun MorePage(model: Eh3dViewModel) {
     val context = LocalContext.current
     val updates: AppUpdateViewModel = viewModel()
     val state by updates.state.collectAsState()
-    LaunchedEffect(Unit) { model.loadSessions(); model.loadSwitches() }
+    LaunchedEffect(Unit) { model.loadSessions(); model.loadSwitches(); model.loadTwoStep() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Más"), style = MaterialTheme.typography.headlineSmall, color = Forge.Text)
         Card {
@@ -56,6 +56,7 @@ fun MorePage(model: Eh3dViewModel) {
             OutlinedButton({ model.signOut() }) { Text(tr("Cerrar sesión")) }
             OutlinedButton({ model.signOut(everywhere = true) }) { Text(tr("Cerrar la sesión en todos los aparatos")) }
         }
+        TwoStepCard(model)
         if (model.sessionList.isNotEmpty()) Card {
             Title(tr("Sesiones abiertas"))
             model.sessionList.forEach { entry ->
