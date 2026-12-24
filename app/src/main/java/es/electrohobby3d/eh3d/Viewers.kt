@@ -133,7 +133,7 @@ fun JobView3D(job: Job, itemsDone: Int, itemsTotal: Int, live: Boolean, modifier
         for (i in corners.indices) {
             val a = corners[i]; val b = corners[(i + 1) % 4]
             val side = Path().apply { moveTo(p(a.first, a.second).x, p(a.first, a.second).y); lineTo(p(b.first, b.second).x, p(b.first, b.second).y); lineTo(p(b.first, b.second, thick).x, p(b.first, b.second, thick).y); lineTo(p(a.first, a.second, thick).x, p(a.first, a.second, thick).y); close() }
-            drawPath(side, Color(0xFF0E1710), style = Fill)
+            drawPath(side, Forge.BoardSide, style = Fill)
             drawPath(side, Forge.Amber.copy(alpha = 0.25f), style = Stroke(1f))
         }
         val top = Path().apply { corners.forEachIndexed { i, c -> val o = p(c.first, c.second, thick); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }; close() }
@@ -165,7 +165,7 @@ fun JobView3D(job: Job, itemsDone: Int, itemsTotal: Int, live: Boolean, modifier
             val foot = p(spot.x, spot.y, thick)
             val tip = p(spot.x, spot.y, zMax)
             drawLine(Forge.Green.copy(alpha = 0.9f), foot, tip, 4f)
-            drawLine(Color(0xFF8F8372), tip, p(spot.x, spot.y, zMax + 18.0), 9f)
+            drawLine(Forge.Shaft, tip, p(spot.x, spot.y, zMax + 18.0), 9f)
             drawCircle(Forge.Green, 6f, foot)
             if (live) drawCircle(Forge.Green.copy(alpha = 0.6f * (1f - ripple)), 8f + 26f * ripple, foot, style = Stroke(1.6f))
         }

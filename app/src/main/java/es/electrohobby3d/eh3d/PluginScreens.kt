@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.Interlock
 import es.electrohobby3d.eh3d.model.MachineSafety
@@ -107,7 +106,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         if (w.heaters.isNotEmpty()) Text(trf("Temperaturas (°C): %s", w.heaters.joinToString(" · ") { MachineSafety.heaterText(it) }), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         MachineSafety.facts(w).forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
         if (MachineSafety.canStop(model.canOperate, w)) {
-            Button({ model.emergencyStopWork(w) }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARADA DE EMERGENCIA")) }
+            Button({ model.emergencyStopWork(w) }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARADA DE EMERGENCIA")) }
         }
         if (MachineSafety.canRelease(model.canAdmin, w)) {
             OutlinedButton({ pending = Pending(Ask.Release) }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(tr("Soltar el enclavamiento")) }
@@ -240,7 +239,7 @@ internal fun AskAgain(title: String, text: String, confirm: String, dismiss: Str
         title = { ObscuredDialogGuard(); Text(title, color = if (danger) Forge.Danger else Forge.Amber) },
         text = { Text(text) },
         confirmButton = {
-            Button(onConfirm, colors = ButtonDefaults.buttonColors(containerColor = if (danger) Forge.Danger else Forge.Amber, contentColor = if (danger) Color.White else Color.Black)) { Text(confirm) }
+            Button(onConfirm, colors = ButtonDefaults.buttonColors(containerColor = if (danger) Forge.Danger else Forge.Amber, contentColor = if (danger) Forge.OnSignal else Forge.OnAccent)) { Text(confirm) }
         },
         dismissButton = { TextButton(onDismiss) { Text(dismiss) } },
         containerColor = Forge.Panel,

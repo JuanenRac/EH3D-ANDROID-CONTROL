@@ -3,10 +3,11 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// EH3D-ANDROID-CONTROL - the Forge look of the EH3D programs: warm black surfaces, amber for what matters, orange for attention, green for what is well, and the pieces every screen shares.
+// EH3D-ANDROID-CONTROL - the look of the app in the chosen theme (Forge, the look of the EH3D programs, unless another is chosen) and the pieces every screen shares.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import android.content.Context
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -26,14 +27,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,34 +49,78 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import es.electrohobby3d.eh3d.model.ThemeId
 
-/** The colours of the Forge theme of EH3D-COMMON, as the programs on the computer have them. */
+/**
+ * The colours of the chosen theme; the names are those of Forge, the first one. Each is read from a state, so a change of theme redraws the screens that use it.
+ */
 object Forge {
-    val Background = Color(0xFF0F0D0B)
-    val BackgroundLow = Color(0xFF1D1814)
-    val Panel = Color(0xFF171310)
-    val PanelRaised = Color(0xFF221C17)
-    val Amber = Color(0xFFFFB000)
-    val Orange = Color(0xFFFF5A1F)
-    val Green = Color(0xFF9BE34A)
-    val Blue = Color(0xFF4CC9F0)
-    val Danger = Color(0xFFFF5470)
-    val Text = Color(0xFFF4ECE0)
-    val Dim = Color(0xFF9C8D7A)
-    val Grid = Color(0xFF2B241D)
-    val Board = Color(0xFF1D2B1F)
-    val Table = Color(0xFF14110E)
+    private const val PREFERENCES = "eh3d-control"
+    private const val KEY = "theme"
+
+    var theme by mutableStateOf(ThemeId.Forge)
+        private set
+
+    /** The theme the person chose, else Forge. */
+    fun init(context: Context) { theme = ThemeId.pick(context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY, null)) }
+
+    /** Chooses a theme and remembers it. */
+    fun choose(context: Context, chosen: ThemeId) {
+        context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putString(KEY, chosen.id).apply()
+        theme = chosen
+    }
+
+    val Background get() = Color(theme.palette.background)
+    val Panel get() = Color(theme.palette.panel)
+    val PanelRaised get() = Color(theme.palette.raised)
+    val Amber get() = Color(theme.palette.accent)
+    val Orange get() = Color(theme.palette.orange)
+    val Green get() = Color(theme.palette.green)
+    val Blue get() = Color(theme.palette.blue)
+    val Danger get() = Color(theme.palette.danger)
+    val Text get() = Color(theme.palette.text)
+    val Dim get() = Color(theme.palette.dim)
+    val Grid get() = Color(theme.palette.grid)
+    val Board get() = Color(theme.palette.board)
+    val Table get() = Color(theme.palette.table)
+    val BoardSide get() = Color(theme.palette.boardSide)
+    val Shaft get() = Color(theme.palette.shaft)
+    val OnAccent get() = Color(theme.palette.onAccent)
+    val OnSignal get() = Color(theme.palette.onSignal)
+    val OnHeld get() = Color(theme.palette.onHeld)
+    val SplashGlow get() = Color(theme.palette.splashGlow)
+    val SignInGlow get() = Color(theme.palette.signInGlow)
     /** The colours of the tools, as the programs on the computer paint them. */
-    val Tools = listOf(Amber, Green, Blue, Orange)
+    val Tools get() = listOf(Amber, Green, Blue, Orange)
 }
 
-private val Scheme = darkColorScheme(
-    primary = Forge.Amber, onPrimary = Color(0xFF1A1100), primaryContainer = Color(0xFF3A2A08), onPrimaryContainer = Forge.Text,
-    secondary = Forge.Orange, secondaryContainer = Color(0xFF3A1D0F), onSecondaryContainer = Forge.Text, tertiary = Forge.Green,
-    background = Forge.Background, onBackground = Forge.Text, surface = Forge.Panel, onSurface = Forge.Text,
-    surfaceVariant = Forge.PanelRaised, onSurfaceVariant = Forge.Dim, outline = Color(0xFF4A3A1E), outlineVariant = Forge.Grid,
-    error = Forge.Danger, errorContainer = Color(0xFF3A1319), onErrorContainer = Color(0xFFFFD9DD),
-)
+/** The name of a theme, the one EH3D-STUDIO gives it, in the language of the app. */
+fun themeName(theme: ThemeId): String = when (theme) {
+    ThemeId.Forge -> tr("Forge (como BUNGARD-GUI)")
+    ThemeId.Paper -> tr("Papel (claro)")
+    ThemeId.Neon -> tr("Neón")
+    ThemeId.Midnight -> tr("Medianoche")
+}
+
+/** The Material colours of a theme. Forge leaves to Material what it always left to it; the others set the surfaces of dialogs and menus too. */
+private fun scheme(theme: ThemeId): ColorScheme {
+    val p = theme.palette
+    val base = if (theme.light) lightColorScheme() else darkColorScheme()
+    val colors = base.copy(
+        primary = Color(p.accent), onPrimary = Color(p.onPrimary), primaryContainer = Color(p.accentBox), onPrimaryContainer = Color(p.text),
+        secondary = Color(p.orange), secondaryContainer = Color(p.orangeBox), onSecondaryContainer = Color(p.text), tertiary = Color(p.green),
+        background = Color(p.background), onBackground = Color(p.text), surface = Color(p.panel), onSurface = Color(p.text),
+        surfaceVariant = Color(p.raised), onSurfaceVariant = Color(p.dim), outline = Color(p.outline), outlineVariant = Color(p.grid),
+        error = Color(p.danger), errorContainer = Color(p.dangerBox), onErrorContainer = Color(p.onDangerBox),
+    )
+    if (theme == ThemeId.Forge) return colors
+    return colors.copy(
+        onSecondary = Color(p.onSignal), onTertiary = Color(p.onSignal), onError = Color(p.onSignal), surfaceTint = Color(p.accent),
+        surfaceContainerLowest = Color(p.background), surfaceContainerLow = Color(p.panel), surfaceContainer = Color(p.panel),
+        surfaceContainerHigh = Color(p.raised), surfaceContainerHighest = Color(p.raised),
+        inverseSurface = Color(p.text), inverseOnSurface = Color(p.background), inversePrimary = Color(p.accentBox),
+    )
+}
 
 private val Type = Typography(
     headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp),
@@ -85,7 +134,7 @@ private val Type = Typography(
 
 @Composable
 fun Eh3dTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, typography = Type) { Surface(Modifier.background(Forge.Background), color = Forge.Background, content = content) }
+    MaterialTheme(colorScheme = scheme(Forge.theme), typography = Type) { Surface(Modifier.background(Forge.Background), color = Forge.Background, content = content) }
 }
 
 /** A card with a thin amber edge, the cut corner of the Forge theme approximated by a small radius. */

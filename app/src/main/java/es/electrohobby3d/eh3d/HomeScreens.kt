@@ -86,6 +86,7 @@ fun AppFrame(model: Eh3dViewModel) {
                 Page.Help -> HelpPage(model)
                 Page.About -> AboutPage(model)
                 Page.Languages -> LanguagePage(model)
+                Page.Themes -> ThemePage(model)
                 Page.Attachments -> AttachmentsPage(model)
                 Page.ServerSettings -> ServerSettingsPage(model)
                 is Page.Machine -> MachinePage(model, page.id)
@@ -98,7 +99,7 @@ fun AppFrame(model: Eh3dViewModel) {
             val colors = NavigationBarItemDefaults.colors(selectedIconColor = Forge.Amber, selectedTextColor = Forge.Amber, indicatorColor = Forge.PanelRaised, unselectedIconColor = Forge.Dim, unselectedTextColor = Forge.Dim)
             NavigationBarItem(page == Page.Home || page is Page.Machine || page is Page.Prepare || page is Page.LaserObjects, { model.tab(Page.Home) }, { Icon(Icons.Filled.Home, null) }, label = { Text(tr("Máquinas")) }, colors = colors)
             NavigationBarItem(page == Page.Jobs || page is Page.JobPage, { model.tab(Page.Jobs) }, { Icon(Icons.Filled.Work, null) }, label = { Text(tr("Trabajos")) }, colors = colors)
-            NavigationBarItem(page == Page.More || page == Page.Help || page == Page.About || page == Page.Languages || page == Page.ServerSettings || page == Page.Attachments, { model.tab(Page.More) }, { Icon(Icons.Filled.MoreHoriz, null) }, label = { Text(tr("Más")) }, colors = colors)
+            NavigationBarItem(page == Page.More || page == Page.Help || page == Page.About || page == Page.Languages || page == Page.Themes || page == Page.ServerSettings || page == Page.Attachments, { model.tab(Page.More) }, { Icon(Icons.Filled.MoreHoriz, null) }, label = { Text(tr("Más")) }, colors = colors)
         }
     }
     model.message?.let { text ->
@@ -145,7 +146,7 @@ fun HomePage(model: Eh3dViewModel) {
             }
         }
         if (fleet.machines.isNotEmpty() || model.workMachines.isNotEmpty()) item {
-            Button({ askAll = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR TODAS LAS MÁQUINAS")) }
+            Button({ askAll = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR TODAS LAS MÁQUINAS")) }
             if (!model.canOperate) Text(tr("Su usuario solo puede ver: no puede hacer esto."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         if (fleet.machines.isEmpty()) item { Card { Text(if (model.offline) tr("Sin conexión con el servidor.") else tr("El servidor no tiene máquinas todavía. Se añaden desde EH3D-STUDIO."), color = Forge.Dim) } }
@@ -203,7 +204,7 @@ fun StopDialog(question: String, offline: Boolean, onConfirm: () -> Unit, onDism
                 if (offline) Text(tr("Sin conexión con el servidor: la orden de parada puede no llegar. Use la parada física de la máquina."), color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
             }
         },
-        confirmButton = { Button(onConfirm, colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR AHORA")) } },
+        confirmButton = { Button(onConfirm, colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR AHORA")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("No parar")) } },
         containerColor = Forge.Panel,
     )
