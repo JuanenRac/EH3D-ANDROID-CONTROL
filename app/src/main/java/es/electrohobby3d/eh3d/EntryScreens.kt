@@ -60,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -82,7 +81,7 @@ fun Eh3dSplash(onDone: () -> Unit) {
         onDone()
     }
     Box(
-        Modifier.fillMaxSize().alpha(leave.value).background(Brush.radialGradient(listOf(Color(0xFF3A2A08), Forge.Background), radius = 900f)),
+        Modifier.fillMaxSize().alpha(leave.value).background(Brush.radialGradient(listOf(Forge.SplashGlow, Forge.Background), radius = 900f)),
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.alpha(appear.value).scale(0.85f + 0.15f * appear.value), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -122,7 +121,7 @@ fun EntryScreen(model: Eh3dViewModel) {
     var otp by remember { mutableStateOf("") }
     val setup = model.phase == Phase.FirstSetup
     val working = model.busy != Busy.No
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A1E08), Forge.Background, Forge.Background)))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Forge.SignInGlow, Forge.Background, Forge.Background)))) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,

@@ -30,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -109,7 +108,7 @@ private fun Verdict(q: Quality?, busy: Boolean) {
     }
     Box(Modifier.fillMaxWidth().height(96.dp).background(color, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
         if (busy) CircularProgressIndicator(Modifier.size(32.dp), color = Forge.Amber)
-        else Text(word, fontSize = if (word.length > 12) 22.sp else 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = if (q == null) Forge.Dim else Color.White)
+        else Text(word, fontSize = if (word.length > 12) 22.sp else 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = if (q == null) Forge.Dim else Forge.OnSignal)
     }
 }
 

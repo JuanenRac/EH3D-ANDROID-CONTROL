@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.HoldSettings
@@ -48,7 +47,7 @@ fun HeldButton(label: String, enabled: Boolean, active: Boolean, modifier: Modif
             }
             .padding(vertical = 14.dp, horizontal = 10.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = Color.Black) }
+    ) { Text(label, color = if (enabled && active) Forge.OnHeld else Forge.OnAccent) }
 }
 
 /** The settings of the hold-to-run in the page More: the three steps and the feed of a jog and the power and length of a test fire, with their defaults. */

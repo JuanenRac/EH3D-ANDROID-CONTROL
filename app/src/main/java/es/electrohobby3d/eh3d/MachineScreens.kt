@@ -128,7 +128,7 @@ fun MachinePage(model: Eh3dViewModel, id: String) {
         }
         // the stop: always at hand while the machine works; one tap asks, the second stops
         if (active != null && JobStates.active(active.state)) item {
-            Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().height(64.dp).stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) {
+            Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().height(64.dp).stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) {
                 Text(tr("PARADA DE EMERGENCIA"), style = MaterialTheme.typography.titleMedium)
             }
             if (!model.canOperate) Text(tr("Su usuario solo puede ver: no puede hacer esto."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
@@ -300,7 +300,7 @@ fun JobPage(model: Eh3dViewModel, id: String) {
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (JobStates.active(s.state)) Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Color.White)) { Text(tr("PARAR")) }
+                    if (JobStates.active(s.state)) Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR")) }
                     if (s.state == "running") OutlinedButton({ model.pause(s.id) }, enabled = model.canOperate) { Text(tr("Pausar")) }
                     if (JobStates.canGoOn(s.state)) OutlinedButton({ model.goOn(s) }, enabled = model.canOrder) { Text(tr("Seguir desde donde se detuvo")) }
                     if (!JobStates.active(s.state)) OutlinedButton({ askDelete = true }, enabled = model.canOperate) { Text(tr("Borrar")) }

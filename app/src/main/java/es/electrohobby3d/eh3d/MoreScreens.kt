@@ -7,6 +7,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import es.electrohobby3d.eh3d.model.ThemeId
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -97,9 +98,9 @@ fun MorePage(model: Eh3dViewModel) {
                 Text(SettingsTexts.text("ssc_title", Tr.language), Modifier.weight(1f), color = Forge.Text)
                 Text(if (model.canAdmin) "›" else SettingsTexts.text("ssc_readonly_short", Tr.language), color = Forge.Amber)
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { model.open(Page.Themes) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Tema"), Modifier.weight(1f), color = Forge.Text)
-                Text("Forge", color = Forge.Amber)
+                Text(themeName(Forge.theme), color = Forge.Amber)
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Mostrar el resumen antes de enviar un trabajo"), Modifier.weight(1f), color = Forge.Text)
@@ -194,6 +195,21 @@ fun LanguagePage(model: Eh3dViewModel) {
             Row(Modifier.fillMaxWidth().clickable { Tr.choose(context, code) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(Tr.language == code, { Tr.choose(context, code) })
                 Text(name, color = Forge.Text)
+            }
+        }
+    }
+}
+
+@Composable
+fun ThemePage(model: Eh3dViewModel) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton({ model.back() }) { Text("‹ " + tr("Volver")) }
+        Text(tr("Tema"), style = MaterialTheme.typography.headlineSmall, color = Forge.Text)
+        ThemeId.entries.forEach { theme ->
+            Row(Modifier.fillMaxWidth().clickable { Forge.choose(context, theme) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(Forge.theme == theme, { Forge.choose(context, theme) })
+                Text(themeName(theme), color = Forge.Text)
             }
         }
     }

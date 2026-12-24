@@ -15,6 +15,7 @@ import android.os.CancellationSignal
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -29,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -81,6 +84,7 @@ class Eh3dActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Tr.init(this)
+        Forge.init(this)
         if (Build.VERSION.SDK_INT >= 33) askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) model.setVisible(true) else if (event == Lifecycle.Event.ON_STOP) model.setVisible(false)
@@ -88,8 +92,21 @@ class Eh3dActivity : ComponentActivity() {
         setContent {
             // from Android 12 the overlays of other apps are hidden while this window is in front, as long as the protection is on
             androidx.compose.runtime.LaunchedEffect(model.filterObscured) { if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(model.filterObscured) }
+            // the bars of the system and the window behind the screens take the background of the theme, with dark icons on a light one
+            androidx.compose.runtime.LaunchedEffect(Forge.theme) { paintWindow() }
             androidx.compose.runtime.CompositionLocalProvider(LocalFilterObscured provides model.filterObscured) { Eh3dTheme { Root(model) } }
         }
+    }
+
+    @Suppress("DEPRECATION")   // Android 15 and later draws the bars over the window: there these two colours are ignored
+    private fun paintWindow() {
+        val background = Forge.Background.toArgb()
+        window.setBackgroundDrawable(ColorDrawable(background))
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = Forge.theme.light
+        bars.isAppearanceLightNavigationBars = Forge.theme.light
     }
 
     private var droppingGesture = false
