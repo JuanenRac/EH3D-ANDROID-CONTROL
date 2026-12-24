@@ -65,6 +65,9 @@ data class ServerEndpoint(val origin: String) {
             return IPV4.matches(host) && !isPrivateLanHost(host)
         }
 
+        /** True when the address is plain HTTP: the password would cross the network in clear text, so the person is told and asked before it is sent. */
+        fun isPlain(origin: String): Boolean = origin.startsWith("http://", ignoreCase = true)
+
         /** What was typed without its `http://` or `https://`, whatever the case (`HTTP://` is the same scheme; the iPhone app reads it so too). */
         private fun withoutScheme(source: String): String = source.replaceFirst(SCHEME, "")
 

@@ -435,7 +435,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         candidates = emptyList()
         searchEnded = false
         searching = true
-        val found = ServerDiscovery(getApplication()) { host, port -> candidates = addCandidate(candidates, host, port) }
+        val found = ServerDiscovery(getApplication()) { host, port, secure -> candidates = addCandidate(candidates, host, port, secure) }
         discovery = found
         found.start()
         viewModelScope.launch { delay(SEARCH_MS); if (discovery === found) stopSearch() }

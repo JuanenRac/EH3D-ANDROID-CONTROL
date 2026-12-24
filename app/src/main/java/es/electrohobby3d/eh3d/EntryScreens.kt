@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Dns
@@ -151,7 +152,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                             Spacer(Modifier.width(8.dp))
                             Text(tr("Buscar en la red"))
                         }
-                        model.candidates.forEach { found -> TextButton(onClick = { host = found.host; port = found.port.toString() }) { Text(found.label) } }
+                        model.candidates.forEach { found -> TextButton(onClick = { host = found.address; port = found.port.toString() }) { Text(found.label) } }
                         if (model.searchEnded && model.candidates.isEmpty()) Text(tr("No se ha encontrado ningún servidor."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                     }
                     TextButton(onClick = { model.connect(host, port) {} }, enabled = host.isNotBlank() && !working, modifier = Modifier.align(Alignment.End)) {
@@ -183,8 +184,19 @@ fun EntryScreen(model: Eh3dViewModel) {
                         if (host.isNotBlank() && target == null && !ServerEndpoint.needsSecureConnection(host)) {
                             Text(tr("La dirección del servidor no es válida (use una dirección de la red local o https://)."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                         }
+                        val send = { if (setup) model.firstSetup(code, name, password) else target?.let { model.signIn(it, name, password, remember) }; Unit }
+                        var askPlain by remember(target) { mutableStateOf(false) }
+                        val plain = target != null && ServerEndpoint.isPlain(target)
+                        if (plain) Text(tr("Conexión sin cifrar (http://): la contraseña viajará en claro por la red local."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+                        if (askPlain) AlertDialog(
+                            onDismissRequest = { askPlain = false },
+                            title = { Text(tr("¿Enviar la contraseña sin cifrar?")) },
+                            text = { Text(tr("Conexión sin cifrar (http://): la contraseña viajará en claro por la red local.")) },
+                            confirmButton = { TextButton({ askPlain = false; send() }) { Text(tr("Enviar sin cifrar")) } },
+                            dismissButton = { TextButton({ askPlain = false }) { Text(tr("Cancelar")) } },
+                        )
                         Button(
-                            onClick = { if (setup) model.firstSetup(code, name, password) else target?.let { model.signIn(it, name, password, remember) } },
+                            onClick = { if (plain) askPlain = true else send() },
                             enabled = name.isNotBlank() && password.length >= (if (setup) 8 else 1) && (!setup || code.isNotBlank()) && !working &&
                                 target != null && (!setup || target == model.savedOrigin()),
                             modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
@@ -204,6 +216,12 @@ fun EntryScreen(model: Eh3dViewModel) {
                         }
                     }
                 }
+            }
+            // a server with a certificate of its own has to be paired before the first sign-in: the card is here too, once the address is a secure one
+            val typed = ServerEndpoint.signInOrigin(host, port, model.savedOrigin())
+            if (typed != null && !ServerEndpoint.isPlain(typed)) {
+                Spacer(Modifier.height(14.dp))
+                PairingCard(model, hostOf(typed))
             }
             Spacer(Modifier.height(18.dp))
             if (!setup && model.phase == Phase.SignedOut) {

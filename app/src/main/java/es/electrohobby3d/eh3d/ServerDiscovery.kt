@@ -17,7 +17,7 @@ import android.os.Looper
 import es.electrohobby3d.eh3d.model.SERVICE_TYPE
 import java.net.Inet4Address
 
-class ServerDiscovery(context: Context, private val onFound: (host: String, port: Int) -> Unit) {
+class ServerDiscovery(context: Context, private val onFound: (host: String, port: Int, secure: Boolean) -> Unit) {
     private val manager = context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
     private val main = Handler(Looper.getMainLooper())
     private val waiting = ArrayDeque<NsdServiceInfo>()
@@ -61,7 +61,9 @@ class ServerDiscovery(context: Context, private val onFound: (host: String, port
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     val host = (serviceInfo.host as? Inet4Address)?.hostAddress
                     val port = serviceInfo.port
-                    main.post { if (!stopped && host != null) onFound(host, port); done.run() }
+                    // a server that announces its HTTPS proxy says so in the text record; without it the address is read as plain HTTP, and the sign-in warns
+                    val secure = serviceInfo.attributes["scheme"]?.let { String(it, Charsets.UTF_8) } == "https"
+                    main.post { if (!stopped && host != null) onFound(host, port, secure); done.run() }
                 }
             })
         } catch (_: RuntimeException) { resolving = false }

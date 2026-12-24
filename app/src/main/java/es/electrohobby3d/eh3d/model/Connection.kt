@@ -171,15 +171,18 @@ private fun flatten(prefix: String, json: JSONObject, out: MutableList<Pair<Stri
 }
 
 /** A server found on the local network: shown to the person, who chooses; nothing connects by itself. */
-data class Candidate(val host: String, val port: Int) {
-    val label: String get() = "$host:$port"
+data class Candidate(val host: String, val port: Int, val secure: Boolean = false) {
+    val label: String get() = if (secure) "https://$host:$port" else "$host:$port"
+
+    /** What the address field gets: written with its https:// when the server announced HTTPS, so the password goes encrypted. */
+    val address: String get() = if (secure) "https://$host" else host
 }
 
 /** The candidates found so far: no repeats, and no more than [MAX] (any device of the network can answer, so the list is short). */
-fun addCandidate(found: List<Candidate>, host: String?, port: Int): List<Candidate> {
+fun addCandidate(found: List<Candidate>, host: String?, port: Int, secure: Boolean = false): List<Candidate> {
     val clean = host?.trim()?.trimEnd('.').orEmpty()
     if (clean.isEmpty() || port !in 1..65535 || clean.any { it.isWhitespace() || it == '/' }) return found
-    val item = Candidate(clean, port)
+    val item = Candidate(clean, port, secure)
     return if (item in found || found.size >= MAX_CANDIDATES) found else found + item
 }
 
