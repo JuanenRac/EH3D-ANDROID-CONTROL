@@ -243,7 +243,7 @@ class SettingsContractTest {
 
     @Test fun twentySevenLimitsOfTheCopyCanOnlyBeMadeStricter() {
         val limits = copy.settings.filter { isTightenOnly(it) }
-        assertEquals(32, limits.size)
+        assertEquals(33, limits.size)
         assertEquals(limits, copy.settings.filter { it.write.mode == "tighten_only" })
         assertTrue(limits.all { it.write.via == "api" && it.write.stricter == "lower" && it.min != null && it.max != null && controlKind(it) == ControlKind.Number })
         assertTrue(copy.settings.none { it.write.mode != null && it.write.mode != "tighten_only" && it.write.mode != "any" })
