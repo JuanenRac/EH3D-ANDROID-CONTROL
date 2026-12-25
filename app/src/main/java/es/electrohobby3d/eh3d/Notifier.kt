@@ -22,9 +22,11 @@ import es.electrohobby3d.eh3d.model.NoticeKind
 
 object Notifier {
     private const val CHANNEL = "machines"
-    /** Whether the notices appear on the locked screen (with the machine and what happened); off, which is the default, nothing of them is shown there. */
+    /** Whether the notices appear on the locked screen with the machine and what happened; off, which is the default, the locked screen only says that a machine needs attention. */
     const val LOCK_SCREEN_SWITCH = "notices_on_lock_screen"
     const val LOCK_SCREEN_BY_DEFAULT = false
+    /** The one generic notice shown on the locked screen while the switch is off. */
+    const val GENERIC_ID = 0x45483344
 
     /** The visibility of a notice on the locked screen for the switch. */
     fun lockScreenVisibility(show: Boolean): Int = if (show) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_SECRET
@@ -43,5 +45,8 @@ object Notifier {
         val show = context.getSharedPreferences("eh3d-control", Context.MODE_PRIVATE).getBoolean(LOCK_SCREEN_SWITCH, LOCK_SCREEN_BY_DEFAULT)
         manager.notify(id, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true)
             .setVisibility(lockScreenVisibility(show)).build())
+        // A secret notice shows nothing on the locked screen, whatever the settings of the phone, so this one says that something waits.
+        if (!show) manager.notify(GENERIC_ID, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("EH3D").setContentText(tr("Una máquina necesita atención.")).setContentIntent(open).setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setSilent(true).build())
     }
 }
