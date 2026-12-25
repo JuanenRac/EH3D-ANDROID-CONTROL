@@ -74,9 +74,9 @@ class SettingsContractTest {
 
     // ---- the copy of the app
 
-    @Test fun theCopyIsTheContractOfTheServerWith154SettingsInEighteenGroups() {
+    @Test fun theCopyIsTheContractOfTheServerWith156SettingsInEighteenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(154, copy.settings.size)
+        assertEquals(156, copy.settings.size)
         assertEquals(18, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
@@ -85,7 +85,7 @@ class SettingsContractTest {
     @Test fun theSettingsOfTheStopAndTheResumeAreInTheCopyAndEveryUnitCanBeWritten() {
         val keys = copy.settings.map { it.key }.toSet()
         listOf("grbl_stop_wait_s", "resume_safe_z_mm", "resume_spindle_wait_s", "resume_plunge_feed_mm_min", "resume_position_tolerance_um").forEach { assertTrue(it, it in keys) }
-        val written = setOf("", "days", "gigabytes", "hours", "kilobytes", "lines", "megabytes", "mm", "\u00b5m", "mm/min", "places", "seconds")
+        val written = setOf("", "days", "gigabytes", "hours", "kilobytes", "lines", "megabytes", "minutes", "mm", "\u00b5m", "mm/min", "places", "seconds")
         copy.settings.forEach { assertTrue(it.key + " " + it.unit, unitText(it.unit) in written) }
         assertEquals("mm", unitText("millimetres"))
         assertEquals("\u00b5m", unitText("micrometres"))
@@ -100,6 +100,27 @@ class SettingsContractTest {
         assertNull(resumeRefusal(409, "not_stopped", "the job is running"))
     }
 
+    @Test fun theHeatersOfAnIdlePrinterAreASwitchAndANumberOfMinutesOfTheSecurityPage() {
+        val off = copy.settings.single { it.key == "printer_idle_heat_off" }
+        val minutes = copy.settings.single { it.key == "printer_idle_heat_off_min" }
+        assertEquals(ControlKind.Switch, controlKind(off))
+        assertEquals(ControlKind.Number, controlKind(minutes))
+        assertEquals(true, off.default)
+        assertEquals(30L, minutes.default)
+        assertEquals(1L, minutes.min); assertEquals(1440L, minutes.max); assertEquals("minutes", minutes.unit)
+        for (s in listOf(off, minutes)) {
+            assertEquals("machines", s.group)
+            assertEquals("/auth/policy", writePath(s))
+            assertTrue(s.confirmWhenLooser)
+            assertTrue(canWriteSetting("admin", s))
+            assertFalse(canWriteSetting("operator", s))
+        }
+        assertEquals(Typed.Ok(45L), parseTyped(minutes, "45"))
+        assertEquals(Typed.Bad(Problem.Number), parseTyped(minutes, "0"))
+        assertEquals(Typed.Bad(Problem.Number), parseTyped(minutes, "1441"))
+        assertSameJson("""{"key":"printer_idle_heat_off","value":false,"confirm_weak":true}""", writeBody(off, false, true))
+    }
+
     @Test fun everyTextOfTheCopyIsInTheEightLanguages() {
         for (s in copy.settings) for ((field, texts) in listOf("label" to s.label, "help" to s.help, "warning" to s.warning)) {
             for (lang in CONTRACT_LANGS) assertTrue("${s.key} $field $lang", !texts[lang].isNullOrBlank())
@@ -110,7 +131,7 @@ class SettingsContractTest {
     @Test fun theTwentyKeysOfThePolicyHaveTheirRouteAndTheOthersAreSetInTheFile() {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
-        assertEquals(33, policy.size)
+        assertEquals(35, policy.size)
         assertEquals(77, file.size)
         assertEquals(44, copy.settings.count { it.write.via == "api" })
         assertEquals(11, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })
