@@ -479,6 +479,9 @@ open class Eh3dApi(
     suspend fun bambuForgetCertificate(machine: String): String =
         call("/work/machines/${q(machine)}/bambu/forget-certificate", "POST", BambuCertificate.forgetBody())
 
+    /** Whether the server takes a jog or a test fire at all (`GET /auth/motion-unlock`, its field `enabled`: the switch `hand_motion_enabled`, off by default there). */
+    suspend fun handMotionEnabled(): Boolean = HoldToRun.parseEnabled(call("/auth/motion-unlock"))
+
     /** Asks for a hold-to-run of a machine after the person confirmed apart (`POST /work/machines/{id}/hold`): a phone jogs or test-fires only while it beats the hold. */
     suspend fun holdArm(machine: String): HoldTicket =
         HoldToRun.parseTicket(call("/work/machines/${q(machine)}/hold", "POST", HoldToRun.askBody())) ?: throw ApiException(200, "bad_json", "the answer is not a hold")

@@ -22,12 +22,12 @@ import es.electrohobby3d.eh3d.model.NoticeKind
 
 object Notifier {
     private const val CHANNEL = "machines"
-    /** Whether a notice shows the machine and what happened on the locked screen; off, the locked screen only says that a machine needs attention. */
+    /** Whether the notices appear on the locked screen (with the machine and what happened); off, which is the default, nothing of them is shown there. */
     const val LOCK_SCREEN_SWITCH = "notices_on_lock_screen"
-    const val LOCK_SCREEN_BY_DEFAULT = true
+    const val LOCK_SCREEN_BY_DEFAULT = false
 
     /** The visibility of a notice on the locked screen for the switch. */
-    fun lockScreenVisibility(show: Boolean): Int = if (show) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE
+    fun lockScreenVisibility(show: Boolean): Int = if (show) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_SECRET
 
     /** The notice for a change of the fleet (the same text whether the app watches or the periodic job does). */
     fun showNotice(context: Context, n: Notice) = show(
@@ -41,8 +41,7 @@ object Notifier {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Máquinas"), NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(context, 0, Intent(context, Eh3dActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val show = context.getSharedPreferences("eh3d-control", Context.MODE_PRIVATE).getBoolean(LOCK_SCREEN_SWITCH, LOCK_SCREEN_BY_DEFAULT)
-        val hidden = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("EH3D").setContentText(tr("Una máquina necesita atención.")).build()
         manager.notify(id, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true)
-            .setVisibility(lockScreenVisibility(show)).setPublicVersion(hidden).build())
+            .setVisibility(lockScreenVisibility(show)).build())
     }
 }

@@ -118,6 +118,9 @@ object HoldToRun {
     /** Whether the hold has lived as long as the server allows: the phone stops beating and lets it go (the server would end it anyway). */
     fun overdue(ticket: HoldTicket, startedMs: Long, nowMs: Long): Boolean = nowMs - startedMs >= ticket.maxS * 1000L
 
+    /** The answer of `GET /auth/motion-unlock`: false only when the server says that moving by hand is switched off (`hand_motion_enabled`); a server that does not say has no such switch. */
+    fun parseEnabled(text: String): Boolean = runCatching { JSONObject(text).opt("enabled") }.getOrNull() != false
+
     /** The body of the request that asks for a hold: the person confirmed apart. */
     fun askBody(): String = JSONObject().put("confirm", true).toString()
 

@@ -128,7 +128,7 @@ fun MorePage(model: Eh3dViewModel) {
                 Text(tr("Mostrar los avisos en la pantalla bloqueada"), Modifier.weight(1f), color = Forge.Text)
                 Switch(model.noticesOnLockScreen, { model.chooseNoticesOnLockScreen(it) })
             }
-            Text(tr("Activado por defecto. Apagado, en la pantalla bloqueada solo se ve que una máquina necesita atención."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Text(tr("Apagado por defecto: los avisos de las máquinas no aparecen en la pantalla bloqueada; se ven al desbloquear el móvil."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         Card {
             Title(tr("Conexión con el servidor"))

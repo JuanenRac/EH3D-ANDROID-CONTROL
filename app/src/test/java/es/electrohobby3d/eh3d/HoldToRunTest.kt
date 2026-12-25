@@ -3,15 +3,19 @@
 // GPL-3.0-or-later - see LICENSE
 package es.electrohobby3d.eh3d
 
+import com.sun.net.httpserver.HttpServer
 import es.electrohobby3d.eh3d.model.HoldTicket
 import es.electrohobby3d.eh3d.model.HoldToRun
+import es.electrohobby3d.eh3d.network.Eh3dApi
 import es.electrohobby3d.eh3d.network.PinStore
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetSocketAddress
 
 class HoldToRunTest {
     @Test
@@ -47,6 +51,34 @@ class HoldToRunTest {
         assertTrue(HoldToRun.fires("laser") && !HoldToRun.fires("cnc"))
         assertEquals("jog", HoldToRun.JOG_ROUTE)
         assertEquals("laser/test-fire", HoldToRun.FIRE_ROUTE)
+    }
+
+    @Test
+    fun only_a_server_that_says_it_is_off_switches_moving_by_hand_off() {
+        assertFalse(HoldToRun.parseEnabled("""{"enabled":false,"required":false}"""))
+        assertTrue(HoldToRun.parseEnabled("""{"enabled":true}"""))
+        // a server from before the switch does not say, and an answer that cannot be read decides nothing: the server still refuses by itself
+        assertTrue(HoldToRun.parseEnabled("""{"required":false}"""))
+        assertTrue(HoldToRun.parseEnabled("not json"))
+    }
+
+    @Test
+    fun the_switch_is_read_from_the_motion_unlock_of_the_login() {
+        var asked = ""
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            asked = exchange.requestMethod + " " + exchange.requestURI.path
+            val body = "{\"enabled\":false}".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            assertFalse(runBlocking { Eh3dApi("http://127.0.0.1:${server.address.port}", "t_phone").handMotionEnabled() })
+        } finally {
+            server.stop(0)
+        }
+        assertEquals("GET /api/v1/auth/motion-unlock", asked)
     }
 
     @Test

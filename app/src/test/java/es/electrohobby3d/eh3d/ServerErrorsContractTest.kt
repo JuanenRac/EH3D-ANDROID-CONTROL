@@ -34,6 +34,7 @@ class ServerErrorsContractTest {
         "phone_file_off", "phone_file_refused", "phone_start_refused", "laser_adjust_limit", "laser_adjust_off", "voice_off", "voice_failed", "update_pending", "project_folder_off", "project_folder_unreadable",
         "totp_already_enabled", "totp_no_setup", "totp_not_enabled", "totp_required", "totp_invalid", "totp_used",
         "node_versions_off",
+        "bad_schedule_time", "hand_motion_off", "schedule_off", "unknown_schedule",
     )
 
     private fun load() { ServerErrors.install(table.readText(Charsets.UTF_8)) }
@@ -57,7 +58,7 @@ class ServerErrorsContractTest {
         load()
         val without = addedLater.filter { code -> ServerErrors.LANGUAGES.any { language -> ServerErrors.text(code, language) == null } }
         assertEquals(emptyList<String>(), without)
-        assertEquals(88, addedLater.size)
+        assertEquals(92, addedLater.size)
         assertEquals(addedLater.size, addedLater.toSet().size)
     }
 
