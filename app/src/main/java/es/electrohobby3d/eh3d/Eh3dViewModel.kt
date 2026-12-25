@@ -50,6 +50,7 @@ import es.electrohobby3d.eh3d.model.PrinterListing
 import es.electrohobby3d.eh3d.model.PrinterView
 import es.electrohobby3d.eh3d.model.printersAfterFailure
 import es.electrohobby3d.eh3d.model.PrinterWords
+import es.electrohobby3d.eh3d.model.NoticeList
 import es.electrohobby3d.eh3d.model.accessMissing
 import es.electrohobby3d.eh3d.model.MachineSafety
 import es.electrohobby3d.eh3d.model.HoldTicket
@@ -116,6 +117,8 @@ sealed interface Page {
     data object About : Page
     data object Languages : Page
     data object Themes : Page
+    /** The notices of the server. */
+    data object Notices : Page
     /** The attachments of an `.eh3d` file of the phone. */
     data object Attachments : Page
     /** Every setting and switch of the server, drawn from its contract. */
@@ -189,6 +192,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private var discovery: ServerDiscovery? = null
     /** The open logins of the person (this phone, Studio, the others) and the machines of the plugins of the server. */
     var sessionList by mutableStateOf(emptyList<AuthSession>()); private set
+    /** The notices of the server; nothing is marked as read until the person says so. */
+    var notices by mutableStateOf(NoticeList()); private set
     var workMachines by mutableStateOf(emptyList<WorkMachine>()); private set
     /** The feeder and head nodes of the pick-and-place machines, read only; empty while the server has none or has the nodes switched off. */
     var pnpNodes by mutableStateOf(emptyList<PnpNode>()); private set
@@ -403,7 +408,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         twoStep = TwoStepUi()
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
+        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -539,6 +544,25 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The person says the recovery codes are kept: they are not shown again. */
     fun twoStepSaved() { twoStep = twoStep.copy(recovery = emptyList()) }
+
+    // ---- the notices of the server
+    /** The list, or "not offered" for a server without it (404) and a login that may not read it (403). Anything else is for the caller. */
+    private suspend fun readNotices(): NoticeList = try { NoticeList(api.notifications(), loaded = true) } catch (error: ApiException) {
+        if (error.status == 403 || error.status == 404) NoticeList(loaded = true, absent = true) else throw error
+    }
+
+    fun loadNotices() {
+        viewModelScope.launch {
+            try { notices = readNotices() } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else if (error.status != 0) message = errorText(error) }
+        }
+    }
+
+    fun markNotices(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            try { api.markNotificationsRead(ids); notices = notices.markedRead(ids) } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
+        }
+    }
 
     // ---- the open logins
     fun loadSessions() {
@@ -830,6 +854,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 is Page.JobPage -> job = api.job(p.id)
                 Page.Jobs -> jobs = api.jobs()
+                Page.Notices -> notices = readNotices()
                 Page.Home -> {
                     workMachines = try { api.workMachines() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workMachines else emptyList() }   // a server without plugins has none
                     pnpNodes = if (workMachines.any { it.plugin == "pnp" }) (try { api.pnpNodes() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) pnpNodes else emptyList() }) else emptyList()   // 501 while the nodes are off
@@ -882,7 +907,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {

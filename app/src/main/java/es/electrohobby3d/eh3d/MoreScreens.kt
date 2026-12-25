@@ -47,7 +47,7 @@ fun MorePage(model: Eh3dViewModel) {
     val context = LocalContext.current
     val updates: AppUpdateViewModel = viewModel()
     val state by updates.state.collectAsState()
-    LaunchedEffect(Unit) { model.loadSessions(); model.loadSwitches(); model.loadTwoStep() }
+    LaunchedEffect(Unit) { model.loadNotices(); model.loadSessions(); model.loadSwitches(); model.loadTwoStep() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Más"), style = MaterialTheme.typography.headlineSmall, color = Forge.Text)
         Card {
@@ -56,6 +56,12 @@ fun MorePage(model: Eh3dViewModel) {
             Text(model.origin, color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             OutlinedButton({ model.signOut() }) { Text(tr("Cerrar sesión")) }
             OutlinedButton({ model.signOut(everywhere = true) }) { Text(tr("Cerrar la sesión en todos los aparatos")) }
+        }
+        if (!model.notices.absent) Card {
+            Row(Modifier.fillMaxWidth().clickable { model.open(Page.Notices) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Avisos"), Modifier.weight(1f), color = Forge.Text)
+                Text(if (model.notices.unread.isEmpty()) "›" else model.notices.unread.size.toString(), color = Forge.Amber)
+            }
         }
         TwoStepCard(model)
         if (model.sessionList.isNotEmpty()) Card {

@@ -17,6 +17,9 @@ import es.electrohobby3d.eh3d.model.TwoStepStatus
 import es.electrohobby3d.eh3d.model.parseStopAll
 import es.electrohobby3d.eh3d.model.BambuCertificate
 import es.electrohobby3d.eh3d.model.HoldTicket
+import es.electrohobby3d.eh3d.model.ServerNotice
+import es.electrohobby3d.eh3d.model.parseNotices
+import es.electrohobby3d.eh3d.model.readNoticesBody
 import es.electrohobby3d.eh3d.model.HoldToRun
 import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.ConnectionSettings
@@ -347,6 +350,12 @@ open class Eh3dApi(
         adoptLife(left)
         return left
     }
+
+    /** The notices of the server for this person, the newest first (`GET /notifications`). */
+    suspend fun notifications(): List<ServerNotice> = read(parseNotices(call("/notifications?limit=100")))
+
+    /** Marks as read the notices that are named, for this person only. */
+    suspend fun markNotificationsRead(ids: List<Long>) { call("/notifications/read", "POST", readNoticesBody(ids)) }
 
     /** The open logins of the person who asks (`GET /auth/sessions`), the newest first. */
     suspend fun sessions(): List<AuthSession> = parseSessions(call("/auth/sessions"))

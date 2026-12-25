@@ -8,7 +8,7 @@ What the app does about it, and what is tested on a computer:
 * The session token is kept sealed with a key that lives in the Android Keystore and never leaves the phone; a "remember me" option, off by default, is what keeps that token between launches: it expires 30 days after the sign-in, signing out revokes it at the server, and neither the user nor the password is ever kept (an earlier version could keep them: they are deleted at the first start).
 * A user who may only watch cannot stop, start or confirm: the buttons are off, and the server refuses the request anyway.
 * The stop asks twice before it cancels a running job.
-* The update from GitHub downloads only the file of this project over https, and checks the package name, the version and the signature before Android is asked to install it; Android makes the same check again.
+* The update from GitHub downloads only the file of this project over https, and checks the package name, the version and the signature before Android is asked to install it; Android makes the same check again. Before that, the signed record of the release (`eh3d-release.json` with `eh3d-release.json.sig`) is checked against the public key of the EH3D releases: a release without a good record of this app and version is not installed.
 
 What it does **not** do: it is not a safety system and does not replace the emergency stop of the machine; it needs the network and the server to be working; it has had no independent review. It has not been run on a phone against a real server yet.
 

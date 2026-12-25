@@ -19,6 +19,9 @@ data class AvailableUpdate(
     val assetUrl: String,
     /** The SHA-256 the release publishes for the APK (lower-case hex), or null when it publishes none. */
     val sha256: String? = null,
+    /** The https address of the signed record of the release and of its signature, or null when the release does not publish them. */
+    val recordUrl: String? = null,
+    val signatureUrl: String? = null,
 )
 
 /** Result of checking the trusted public release endpoint. */
@@ -58,6 +61,12 @@ object ReleaseMetadataParser {
         if (!assetUrl.startsWith("https://")) {
             return UpdateCheckResult.Failed(tr("El enlace del APK de la versión no usa HTTPS."))
         }
+        fun addressOf(name: String): String? = (0 until assets.length())
+            .asSequence()
+            .map { assets.optJSONObject(it) }
+            .firstOrNull { it?.optStr("name") == name }
+            ?.optStr("browser_download_url")
+            ?.takeIf { it.startsWith("https://") }
         return UpdateCheckResult.Available(
             AvailableUpdate(
                 version = remoteVersion,
@@ -65,6 +74,8 @@ object ReleaseMetadataParser {
                 notes = release.optStr("body").trim(),
                 assetUrl = assetUrl,
                 sha256 = parseDigest(asset.optStr("digest")),
+                recordUrl = addressOf(SignedRecord.RECORD_NAME),
+                signatureUrl = addressOf(SignedRecord.SIGNATURE_NAME),
             ),
         )
     }
