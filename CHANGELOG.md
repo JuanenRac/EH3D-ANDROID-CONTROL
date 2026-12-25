@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.3] - Node firmware versions, server notices, four themes and signed update record (not tried on a phone)
+
 - **The firmware versions of the nodes (needs the server with them; tested against simulated answers only, not on a phone or a real node):** below the machines, the main screen lists each feeder, head and drill head node with its version, the version the server expects and how they compare, with a notice for the ones that need a look. It offers no update: a node is updated at its own panel. The copy of the settings contract has the 160 settings of the server, with `node_versions_enabled` and the three expected versions (set in `server.cfg`), and `node_versions_off` has its sentence in the eight languages (translations not reviewed by a native speaker).
 
 - **The switch-off of the heaters of an idle 3D printer is on the settings page (tried against the copy of the contract only, not on a phone or a printer):** the copy of the settings contract has the 156 settings of the server, with `printer_idle_heat_off` and `printer_idle_heat_off_min` (minutes, 1 to 1440). An administrator changes both under the machines group, in the eight languages; turning the first off or raising the second over 30 asks again.
