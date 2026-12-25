@@ -76,7 +76,7 @@ class SettingsContractTest {
 
     @Test fun theCopyIsTheContractOfTheServerWith160SettingsInEighteenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(160, copy.settings.size)
+        assertEquals(163, copy.settings.size)
         assertEquals(18, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
@@ -131,7 +131,7 @@ class SettingsContractTest {
     @Test fun theTwentyKeysOfThePolicyHaveTheirRouteAndTheOthersAreSetInTheFile() {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
-        assertEquals(35, policy.size)
+        assertEquals(38, policy.size)
         assertEquals(81, file.size)
         assertEquals(44, copy.settings.count { it.write.via == "api" })
         assertEquals(11, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })

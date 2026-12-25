@@ -173,9 +173,9 @@ class PhoneGuardsTest {
         assertTrue(lines.any { "model.emergencyStopAll(" in it })
     }
 
-    @Test fun theNoticesShowOnTheLockedScreenByDefaultAndCanBeHidden() {
-        assertTrue(Notifier.LOCK_SCREEN_BY_DEFAULT)
+    @Test fun theNoticesStayOffTheLockedScreenByDefaultAndCanBeShownThere() {
+        assertTrue(!Notifier.LOCK_SCREEN_BY_DEFAULT)
         assertEquals(NotificationCompat.VISIBILITY_PUBLIC, Notifier.lockScreenVisibility(true))
-        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, Notifier.lockScreenVisibility(false))
+        assertEquals(NotificationCompat.VISIBILITY_SECRET, Notifier.lockScreenVisibility(false))
     }
 }

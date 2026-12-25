@@ -6,6 +6,7 @@ package es.electrohobby3d.eh3d
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,7 @@ fun HoldSettingsCard(model: Eh3dViewModel) {
 
 /**
  * The block of a machine that moves by hand (CNC: the six directions and the step) or fires a test pulse (laser), for an operator, with no latch. Nothing is shown before the person confirms
- * apart; the confirmation lasts while the card is on the screen.
+ * apart; the confirmation lasts while the card is on the screen, and it is asked every time the control is armed. With the switch of the server off the block only says so.
  */
 @Composable
 fun HoldBlock(w: WorkMachine, model: Eh3dViewModel) {
@@ -91,12 +92,17 @@ fun HoldBlock(w: WorkMachine, model: Eh3dViewModel) {
     val context = LocalContext.current
     val confirmed = w.id in model.handUnlocked
     DisposableEffect(w.id) { onDispose { model.lockHand(w.id) } }
+    LaunchedEffect(w.id) { model.readHandMotion() }
     var asking by remember(w.id) { mutableStateOf(false) }
     val hs = model.holdSettings
     var step by remember(w.id, hs) { mutableStateOf(hs.stepsMm[1]) }
     val held = model.holding == w.id
     val free = model.holding == null && model.canOrder
     Title(if (jog) tr("Mover a mano") else tr("Disparo de prueba"))
+    if (model.handMotionOff) {
+        Text(tr("El movimiento a mano y el disparo de prueba están apagados en este servidor. Un administrador puede activarlos en los ajustes de seguridad (hand_motion_enabled)."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+        return
+    }
     if (!confirmed) {
         OutlinedButton({ asking = true }, enabled = model.canOrder, modifier = Modifier.fillMaxWidth()) { Text(if (jog) tr("Mover a mano") else tr("Disparo de prueba")) }
     } else {

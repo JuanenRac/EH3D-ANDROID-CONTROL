@@ -617,6 +617,19 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var holding by mutableStateOf<String?>(null)
         private set
     private var holdTask: Task? = null
+    /** Whether the server has moving by hand and the test fire switched off (`hand_motion_enabled`, off by default there), as last read or as a refusal said. */
+    var handMotionOff by mutableStateOf(false)
+        private set
+
+    /** Asks the server whether it takes a jog or a test fire at all; when it cannot be asked, what is known stays and the server still refuses by itself. */
+    fun readHandMotion() {
+        viewModelScope.launch {
+            try { takeHandMotion(api.handMotionEnabled()) } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() }
+        }
+    }
+
+    /** Switched off, no confirmation stays: the control has to be armed again. */
+    private fun takeHandMotion(on: Boolean) { handMotionOff = !on; if (!on) handUnlocked = emptySet() }
 
     /**
      * The finger is on the button: a hold is asked for, beaten twice in each window of the server while the finger stays (for the longest time the server allows at the most), and the order
@@ -635,13 +648,18 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 val beats = launch {
                     while (isActive && !HoldToRun.overdue(t, started, clock())) {
                         delay(HoldToRun.beatEveryMs(t))
-                        try { api.holdBeat(machine.id, t.hold) } catch (error: ApiException) { message = errorText(error); break }
+                        try { api.holdBeat(machine.id, t.hold) } catch (error: ApiException) {
+                            if (error.code == "hand_motion_off") takeHandMotion(false)
+                            message = errorText(error)
+                            break
+                        }
                     }
                     if (HoldToRun.overdue(t, started, clock())) message = tr("Se acabó el tiempo máximo del botón mantenido: suéltelo y vuelva a pulsarlo.")
                 }
                 api.heldOrder(machine.id, route, body(t.hold))
                 beats.join()
             } catch (error: ApiException) {
+                if (error.code == "hand_motion_off") takeHandMotion(false)
                 if (error.unauthorized) signOutQuietly() else message = orderError(error)
             } finally {
                 val t = ticket
