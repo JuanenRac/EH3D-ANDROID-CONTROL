@@ -156,6 +156,26 @@ fun parsePnpNodes(text: String): List<PnpNode> {
     }
 }
 
+/**
+ * The version of the firmware of one node as `GET /nodes/versions` lists it, read only: there is no order that updates a node. What the server does not know stays null.
+ * [kind] is `feeder`, `head` or `drill_head`; [state] is `unchecked`, `unknown`, `behind`, `current` or `ahead`.
+ */
+data class NodeVersion(val kind: String, val id: String, val name: String, val version: String?, val expected: String?, val state: String, val notice: Boolean)
+
+private val NODE_KINDS = listOf("feeder", "head", "drill_head")
+private val NODE_STATES = listOf("unchecked", "unknown", "behind", "current", "ahead")
+
+/** The nodes of the answer `{"nodes": [...]}`; a node without an id or of a kind this app does not know is left out, and a state it does not know is one that cannot be read, never a good one. */
+fun parseNodeVersions(text: String): List<NodeVersion> {
+    val list = JSONObject(text).optJSONArray("nodes") ?: JSONArray()
+    return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.filter { it.str("id").isNotEmpty() && it.str("kind") in NODE_KINDS }.map { n ->
+        NodeVersion(
+            n.str("kind"), n.str("id"), n.str("name", n.str("id")), n.str("version").ifEmpty { null }, n.str("expected").ifEmpty { null },
+            n.str("state").takeIf { it in NODE_STATES } ?: "unknown", n.optBoolean("notice", false),
+        )
+    }
+}
+
 private fun flatten(prefix: String, json: JSONObject, out: MutableList<Pair<String, String>>, depth: Int) {
     val keys = json.keys().asSequence().sorted().toList()
     for (key in keys) {

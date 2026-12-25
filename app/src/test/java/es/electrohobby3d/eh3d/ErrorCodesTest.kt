@@ -53,6 +53,7 @@ class ErrorCodesTest {
         "bad_update_file", "hold_required", "https_required", "station_limit", "unknown_station", "update_upload_off", "no_app_release", "voice_off", "voice_failed", "update_pending", "project_folder_off", "project_folder_unreadable",
         "motion_locked", "wrong_password",
         "totp_already_enabled", "totp_no_setup", "totp_not_enabled",
+        "node_versions_off",
     )
 
     private fun handledByTheModel(): Set<String> =

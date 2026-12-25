@@ -51,6 +51,8 @@ import es.electrohobby3d.eh3d.model.RefreshRule
 import es.electrohobby3d.eh3d.model.RetryRules
 import es.electrohobby3d.eh3d.model.MachineSafety
 import es.electrohobby3d.eh3d.model.PnpNode
+import es.electrohobby3d.eh3d.model.NodeVersion
+import es.electrohobby3d.eh3d.model.parseNodeVersions
 import es.electrohobby3d.eh3d.model.PolicySwitch
 import es.electrohobby3d.eh3d.model.Printer
 import es.electrohobby3d.eh3d.model.WorkJob
@@ -379,6 +381,9 @@ open class Eh3dApi(
 
     /** The feeder and head nodes of the pick-and-place machines, with their health as the server last saw it (read only; a server where the nodes are switched off answers 501). */
     suspend fun pnpNodes(): List<PnpNode> = parsePnpNodes(call("/pnp/nodes"))
+
+    /** The firmware version of each node next to the one the server expects (read only; `501 node_versions_off` while the server does not read them). */
+    suspend fun nodeVersions(): List<NodeVersion> = parseNodeVersions(call("/nodes/versions"))
 
     /**
      * The 3D printers the server watches, read only: this GET is the only thing the phone asks about them (a server with the list switched off answers 501). An answer that is not the contract

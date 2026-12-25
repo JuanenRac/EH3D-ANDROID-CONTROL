@@ -161,6 +161,13 @@ fun HomePage(model: Eh3dViewModel) {
             items(model.pnpNodes, key = { "pnp-" + it.id }) { n -> PnpNodeCard(n) }
             item { Text(tr("Se registran y se cambian en EH3D-STUDIO."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
         }
+        if (model.nodeVersions.isNotEmpty()) {
+            item { Title(tr("Versiones de los nodos")) }
+            val notices = model.nodeVersions.count { it.notice }
+            if (notices > 0) item { Text(trf("Nodos que hay que revisar: %d", notices), color = Forge.Orange, style = MaterialTheme.typography.bodyMedium) }
+            items(model.nodeVersions, key = { "version-" + it.kind + "-" + it.id }) { n -> NodeVersionCard(n) }
+            item { Text(tr("Un nodo se actualiza en su propio panel, por su administrador. El servidor nunca lo actualiza."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
+        }
         printerItems(model.printers, model.printerWords)
         folderItems(model.folder, model::readFolder, model::readFolderBranches)
         item { Spacer(Modifier.padding(bottom = 8.dp)) }
