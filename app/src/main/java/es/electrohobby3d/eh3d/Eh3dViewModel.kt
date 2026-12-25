@@ -41,6 +41,7 @@ import es.electrohobby3d.eh3d.model.readSettings
 import es.electrohobby3d.eh3d.model.saveSetting
 import es.electrohobby3d.eh3d.model.OrderGate
 import es.electrohobby3d.eh3d.model.PnpNode
+import es.electrohobby3d.eh3d.model.NodeVersion
 import es.electrohobby3d.eh3d.model.keepsDetail
 import es.electrohobby3d.eh3d.model.mayHaveArrived
 import es.electrohobby3d.eh3d.model.mayOrder
@@ -197,6 +198,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var workMachines by mutableStateOf(emptyList<WorkMachine>()); private set
     /** The feeder and head nodes of the pick-and-place machines, read only; empty while the server has none or has the nodes switched off. */
     var pnpNodes by mutableStateOf(emptyList<PnpNode>()); private set
+    /** The firmware versions of the nodes, read only; empty while the server does not read them or does not have the route. */
+    var nodeVersions by mutableStateOf(emptyList<NodeVersion>()); private set
     /** The 3D printers the server watches, read only; hidden while the server has the list switched off or does not have it. */
     var printers by mutableStateOf(PrinterListing.HIDDEN); private set
     /** What each printer of the list says in plain words and how its last prints went, by the key of the printer; empty while the server does not give them (an older server) or the list is hidden. Read only. */
@@ -408,7 +411,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         twoStep = TwoStepUi()
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
+        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -858,6 +861,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 Page.Home -> {
                     workMachines = try { api.workMachines() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workMachines else emptyList() }   // a server without plugins has none
                     pnpNodes = if (workMachines.any { it.plugin == "pnp" }) (try { api.pnpNodes() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) pnpNodes else emptyList() }) else emptyList()   // 501 while the nodes are off
+                    nodeVersions = if (workMachines.isNotEmpty()) (try { api.nodeVersions() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) nodeVersions else emptyList() }) else emptyList()
                     if (workMachines.isNotEmpty()) workJobs = try { api.workJobs() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workJobs else emptyList() }
                     workChecks = readWorkChecks()
                     printers = try { PrinterListing(PrinterView.Listed, api.printers()) } catch (error: ApiException) { if (error.unauthorized) throw error else printersAfterFailure(printers, error.status, error.code) }

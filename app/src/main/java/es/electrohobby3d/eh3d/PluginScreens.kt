@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.Interlock
 import es.electrohobby3d.eh3d.model.MachineSafety
+import es.electrohobby3d.eh3d.model.NodeVersion
 import es.electrohobby3d.eh3d.model.PnpNode
 import es.electrohobby3d.eh3d.model.JobAuth
 import es.electrohobby3d.eh3d.model.WorkCheck
@@ -228,6 +229,40 @@ fun PnpNodeCard(n: PnpNode) {
             Text(tr("Baje pnp_node_poll_s en server.cfg (1 por defecto) y reinicie el servidor. Un nodo ajustado a menos de 1000 ms no se puede mantener atendido con este ajuste."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         n.facts.forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** The firmware version of one node, the one the server expects and how they compare. Read only: a node is updated at its own panel. */
+@Composable
+fun NodeVersionCard(n: NodeVersion) {
+    val color = when (n.state) {
+        "current" -> Forge.Green
+        "behind" -> Forge.Danger
+        "unknown" -> Forge.Orange
+        else -> Forge.Dim
+    }
+    val kind = when (n.kind) {
+        "feeder" -> tr("Nodo de alimentadores")
+        "head" -> tr("Nodo de cabezal")
+        else -> tr("Nodo del cabezal de taladrado")
+    }
+    val state = when (n.state) {
+        "unchecked" -> tr("sin juzgar")
+        "behind" -> tr("antigua")
+        "current" -> tr("la esperada")
+        "ahead" -> tr("más nueva que la esperada")
+        else -> tr("no se puede leer")
+    }
+    Card(accent = color) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(n.name, style = MaterialTheme.typography.titleMedium, color = Forge.Text)
+                Text(kind, color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            }
+            Pill(state, color)
+        }
+        Text(trf("Versión %s, esperada %s", n.version ?: tr("desconocida"), n.expected ?: tr("desconocida")), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
+        if (n.notice) Text(tr("Revisa este nodo"), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
     }
 }
 

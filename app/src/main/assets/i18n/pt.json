@@ -742,5 +742,19 @@
  "El lanzamiento no publica su registro firmado (eh3d-release.json y eh3d-release.json.sig): no se instala.": "O lançamento não publica o seu registo assinado (eh3d-release.json e eh3d-release.json.sig): não é instalado.",
  "La firma del registro del lanzamiento no es válida: no se instala.": "A assinatura do registo do lançamento não é válida: não é instalado.",
  "El registro firmado no es de esta aplicación o de esta versión: no se instala.": "O registo assinado não é desta aplicação ou desta versão: não é instalado.",
- "El APK descargado no coincide con el registro firmado: no se instala.": "O APK descarregado não coincide com o registo assinado: não é instalado."
+ "El APK descargado no coincide con el registro firmado: no se instala.": "O APK descarregado não coincide com o registo assinado: não é instalado.",
+ "Versiones de los nodos": "Versões dos nós",
+ "Nodo de alimentadores": "Nó de alimentadores",
+ "Nodo de cabezal": "Nó de cabeça",
+ "Nodo del cabezal de taladrado": "Nó da cabeça de furação",
+ "Versión %s, esperada %s": "Versão %s, esperada %s",
+ "desconocida": "desconhecida",
+ "sin juzgar": "não avaliada",
+ "no se puede leer": "não se consegue ler",
+ "antigua": "antiga",
+ "la esperada": "a esperada",
+ "más nueva que la esperada": "mais recente do que a esperada",
+ "Nodos que hay que revisar: %d": "Nós a verificar: %d",
+ "Revisa este nodo": "Verifique este nó",
+ "Un nodo se actualiza en su propio panel, por su administrador. El servidor nunca lo actualiza.": "Um nó atualiza-se no seu próprio painel, pelo seu administrador. O servidor nunca o atualiza."
 }
