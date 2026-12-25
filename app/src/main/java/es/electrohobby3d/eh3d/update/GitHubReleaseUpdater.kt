@@ -84,6 +84,9 @@ class GitHubReleaseUpdater(private val context: Context) {
             try {
                 // a release that publishes no SHA-256 of its APK cannot be checked: nothing is downloaded
                 if (update.sha256 == null) return@withContext UpdateDownloadResult.Failed(tr("El lanzamiento no publica la huella SHA-256 del APK: no se puede comprobar y no se instala."))
+                // the signed record of the release is checked first: without a good one nothing of the release is downloaded
+                val (signed, refusal) = signedApk(update)
+                if (signed == null) return@withContext UpdateDownloadResult.Failed(refusal)
                 // GitHub's own `browser_download_url` for a release asset is a
                 // stable github.com link that 302-redirects to a short-lived,
                 // signed objects.githubusercontent.com URL - a different host,
@@ -137,8 +140,18 @@ class GitHubReleaseUpdater(private val context: Context) {
                         partial.delete()
                         return@withContext UpdateDownloadResult.Failed(tr("El archivo descargado no es un paquete de Android válido."))
                     }
+                    if (downloaded != signed.size || !ReleaseMetadataParser.digestMatches(signed.sha256, actual)) {
+                        partial.delete()
+                        return@withContext UpdateDownloadResult.Failed(tr("El APK descargado no coincide con el registro firmado: no se instala."))
+                    }
                     if (!partial.renameTo(apk)) {
                         return@withContext UpdateDownloadResult.Failed(tr("No se pudo finalizar el archivo APK descargado."))
+                    }
+                    // the version inside the APK has to be the one the signed record names
+                    val info = packageArchiveInfo(apk)
+                    if (info != null && (info.versionName != update.version.toString() || signed.versionCode?.let { it != packageVersionCode(info) } == true)) {
+                        apk.delete()
+                        return@withContext UpdateDownloadResult.Failed(tr("El APK descargado no coincide con el registro firmado: no se instala."))
                     }
                     checked(apk)
                 } finally {
@@ -150,6 +163,32 @@ class GitHubReleaseUpdater(private val context: Context) {
                 UpdateDownloadResult.Failed(trf("No se pudo validar el APK: %s", error.message ?: "error desconocido"))
             }
         }
+
+    /** What the signed record of the release says of its APK, or null and why the release must not be installed. A record or a signature that is not there is a refusal. */
+    private fun signedApk(update: AvailableUpdate): Pair<SignedApk?, String> {
+        val recordUrl = update.recordUrl
+        val signatureUrl = update.signatureUrl
+        if (recordUrl == null || signatureUrl == null) return null to tr("El lanzamiento no publica su registro firmado (eh3d-release.json y eh3d-release.json.sig): no se instala.")
+        val record = fetchSmall(recordUrl, SignedRecord.MAX_RECORD_BYTES)
+        val signature = fetchSmall(signatureUrl, SignedRecord.MAX_SIGNATURE_BYTES)
+        if (record == null || signature == null) return null to tr("La firma del registro del lanzamiento no es válida: no se instala.")
+        return when (val result = SignedRecord.read(record, signature, update.version.toString())) {
+            is SignedRecord.Result.Good -> result.apk to ""
+            SignedRecord.Result.BadSignature -> null to tr("La firma del registro del lanzamiento no es válida: no se instala.")
+            SignedRecord.Result.NotThisRelease -> null to tr("El registro firmado no es de esta aplicación o de esta versión: no se instala.")
+        }
+    }
+
+    /** A small file of a release, or null when it is larger than [max] bytes. */
+    private fun fetchSmall(url: String, max: Int): ByteArray? {
+        val connection = openFollowingRedirects(url)
+        try {
+            if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
+            return connection.inputStream.use { es.electrohobby3d.eh3d.model.readCapped(it, max) }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     /** A downloaded file that passed its hash is handed to the installer only when [refusalOf] finds nothing against it; otherwise it is deleted. */
     private fun checked(apk: File, announcedCode: Long? = null): UpdateDownloadResult {
@@ -339,7 +378,7 @@ class GitHubReleaseUpdater(private val context: Context) {
         const val REPOSITORY = "JuanenRac/EH3D-ANDROID-CONTROL"
         const val LATEST_RELEASE_URL = "https://api.github.com/repos/${REPOSITORY}/releases/latest"
         const val UPDATE_DIRECTORY = "updates"
-        const val APK_FILE_NAME = "EH3D-ANDROID-CONTROL-update.apk"
+        const val APK_FILE_NAME = "EH3D-ANDROID-CONTROL-checked.apk"
         const val SERVER_APK_FILE_NAME = "EH3D-ANDROID-CONTROL-server.apk"
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         const val DEFAULT_BUFFER_SIZE = 8192

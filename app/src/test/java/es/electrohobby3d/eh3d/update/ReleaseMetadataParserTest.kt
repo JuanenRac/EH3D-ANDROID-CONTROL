@@ -30,6 +30,18 @@ class ReleaseMetadataParserTest {
         assertEquals(SemanticVersion(0, 3, 6), (result as UpdateCheckResult.Available).update.version)
     }
 
+    @Test fun `takes the signed record and its signature only from https assets`() {
+        fun asset(name: String, url: String) = "{\"name\":\"$name\",\"browser_download_url\":\"$url\"}"
+        fun read(vararg assets: String) = (ReleaseMetadataParser.parseLatestStable("{\"tag_name\":\"v0.3.6\",\"assets\":[${assets.joinToString(",")}]}", "0.3.5") as UpdateCheckResult.Available).update
+        val apk = asset(ReleaseMetadataParser.REQUIRED_ASSET_NAME, "https://example.invalid/app.apk")
+        val whole = read(apk, asset(SignedRecord.RECORD_NAME, "https://example.invalid/r"), asset(SignedRecord.SIGNATURE_NAME, "https://example.invalid/s"))
+        assertEquals("https://example.invalid/r", whole.recordUrl)
+        assertEquals("https://example.invalid/s", whole.signatureUrl)
+        val bare = read(apk, asset(SignedRecord.RECORD_NAME, "http://example.invalid/r"))
+        assertEquals(null, bare.recordUrl)
+        assertEquals(null, bare.signatureUrl)
+    }
+
     @Test fun `rejects non stable release tag missing asset and non HTTPS URL`() {
         assertTrue(ReleaseMetadataParser.parseLatestStable(release("v0.3.6-beta"), "0.3.5") is UpdateCheckResult.Failed)
         assertTrue(ReleaseMetadataParser.parseLatestStable("{\"tag_name\":\"v0.3.6\",\"assets\":[]}", "0.3.5") is UpdateCheckResult.Failed)

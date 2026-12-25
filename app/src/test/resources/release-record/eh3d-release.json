@@ -1,0 +1,15 @@
+{
+  "format": "eh3d-release",
+  "format_version": 1,
+  "repository": "JuanenRac/EH3D-ANDROID-CONTROL",
+  "version": "0.3.2",
+  "version_code": 32,
+  "files": [
+    {
+      "name": "EH3D-ANDROID-CONTROL-release.apk",
+      "arch": "android",
+      "size": 2568798,
+      "sha256": "e618ff4f3c94336864a6e164eb86e2cd230eb00f7b1c935c36d7abaedd0d2b35"
+    }
+  ]
+}

@@ -14,3 +14,6 @@
 CHANGELOG.md merge=union
 CHANGELOG_*.md merge=union
 CHANGELOG.*.md merge=union
+
+# The signed record of the tests is checked byte for byte.
+app/src/test/resources/release-record/** -text
