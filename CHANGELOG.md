@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.4] - Moving by hand follows the server and the locked screen shows only a generic line
+
 - **The copy of the settings contract follows the server:** it has its 173 settings, with those of the node firmware updates and of the state over MQTT (the phones add no new function for them).
 - **Change of behaviour: the notices are off the locked screen by default (tested in unit tests only, not on a phone):** the switch *Show the notices on the locked screen* is now off unless the person turns it on, and off means that the locked screen only says that a machine needs attention, with nothing of the machine or the job, on every phone (before, that line was shown only on a phone set to hide sensitive content). Who had already touched the switch keeps the choice.
 - **Moving by hand and the test fire follow the switch of the server (safety; tested against simulated answers only, not on a phone or a machine):** the block of a CNC or laser machine reads `enabled` of `GET /api/v1/auth/motion-unlock`; with `hand_motion_enabled` off (the default of the server) it only says so, and a refusal with `hand_motion_off` takes the confirmation away. The confirmation is still asked every time the control is armed. The copies of the settings contract (163 settings, with `hand_motion_enabled` and the two of the scheduled jobs) and of the catalog of refusals follow the server; `hand_motion_off` and the three refusals of the scheduled jobs have their sentence in the eight languages (translations not reviewed by a native speaker).
