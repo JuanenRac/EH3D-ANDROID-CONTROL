@@ -47,7 +47,7 @@ fun MorePage(model: Eh3dViewModel) {
     val context = LocalContext.current
     val updates: AppUpdateViewModel = viewModel()
     val state by updates.state.collectAsState()
-    LaunchedEffect(Unit) { model.loadNotices(); model.loadSessions(); model.loadSwitches(); model.loadTwoStep() }
+    LaunchedEffect(Unit) { model.loadNotices(); model.loadSessions(); model.loadSwitches(); model.loadNodeUpdates(); model.loadTwoStep() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Más"), style = MaterialTheme.typography.headlineSmall, color = Forge.Text)
         Card {
@@ -77,6 +77,7 @@ fun MorePage(model: Eh3dViewModel) {
             }
         }
         if (model.canAdmin && model.switches.isNotEmpty()) ServerSwitchesCard(model)
+        model.nodeUpdates?.let { if (model.canAdmin && it.enabled) NodeUpdatesCard(model, it) }
         PairingCard(model)
         HoldSettingsCard(model)
         Card {

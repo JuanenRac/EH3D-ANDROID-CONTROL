@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The firmware updates of the drilling nodes, read only (needs the server with them; tested against simulated answers only, not on a phone or a real node):** *More* shows an administrator, while `node_update_enabled` is on in the server, the nodes registered for updates and, when asked, the version one of them runs and whether it takes updates from the server. The phone registers, sends and revokes nothing. The twelve refusals of that route have their sentence in the eight languages. The nine settings of the state over MQTT are on the settings page, where only their switch can be changed. The results of fabrication lots are not shown: the server has no route for them yet.
+
 ## [0.3.4] - Moving by hand follows the server and the locked screen shows only a generic line
 
 - **The copy of the settings contract follows the server:** it has its 173 settings, with those of the node firmware updates and of the state over MQTT (the phones add no new function for them).

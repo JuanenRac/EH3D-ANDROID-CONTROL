@@ -51,7 +51,11 @@ import es.electrohobby3d.eh3d.model.RefreshRule
 import es.electrohobby3d.eh3d.model.RetryRules
 import es.electrohobby3d.eh3d.model.MachineSafety
 import es.electrohobby3d.eh3d.model.PnpNode
+import es.electrohobby3d.eh3d.model.NodeUpdateList
 import es.electrohobby3d.eh3d.model.NodeVersion
+import es.electrohobby3d.eh3d.model.UpdateNodeInfo
+import es.electrohobby3d.eh3d.model.parseNodeUpdates
+import es.electrohobby3d.eh3d.model.parseUpdateNodeInfo
 import es.electrohobby3d.eh3d.model.parseNodeVersions
 import es.electrohobby3d.eh3d.model.PolicySwitch
 import es.electrohobby3d.eh3d.model.Printer
@@ -384,6 +388,12 @@ open class Eh3dApi(
 
     /** The firmware version of each node next to the one the server expects (read only; `501 node_versions_off` while the server does not read them). */
     suspend fun nodeVersions(): List<NodeVersion> = parseNodeVersions(call("/nodes/versions"))
+
+    /** The drilling nodes registered for firmware updates and whether the updates are on (read only, administrator; the phone has no order for them). */
+    suspend fun nodeUpdates(): NodeUpdateList = parseNodeUpdates(call("/node-updates")) ?: throw ApiException(200, "bad_json", "the answer is not the list of the nodes")
+
+    /** What one node says now: the server asks it and nothing is written on it (read only). */
+    suspend fun updateNodeInfo(id: String): UpdateNodeInfo = parseUpdateNodeInfo(call("/node-updates/${q(id)}/info")) ?: throw ApiException(200, "bad_json", "the answer has no version")
 
     /**
      * The 3D printers the server watches, read only: this GET is the only thing the phone asks about them (a server with the list switched off answers 501). An answer that is not the contract
