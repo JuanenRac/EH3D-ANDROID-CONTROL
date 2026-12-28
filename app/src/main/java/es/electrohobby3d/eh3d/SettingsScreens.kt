@@ -70,7 +70,7 @@ import es.electrohobby3d.eh3d.model.unlistedSettings
 import es.electrohobby3d.eh3d.model.valueOf
 
 /** A change that waits for the second touch: [weak] is true when the server itself asked for `confirm_weak`. */
-private data class PendingChange(val setting: Setting, val value: Any?, val weak: Boolean)
+private data class PendingChange(val setting: Setting, val value: Any?, val weak: Boolean, val identity: Boolean = false)
 
 /** The text of the page in the language of the app. */
 private fun st(key: String, vars: Map<String, Any?> = emptyMap()): String = SettingsTexts.text(key, Tr.language, vars)
@@ -102,7 +102,9 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
         if (isHighRisk(setting) || asksIdentity(setting, value)) {
             pending = PendingChange(setting, value, false)
         } else {
-            context.withPhoneLock(model) { model.changeSetting(setting, value, setting.confirmWhenLooser) { pending = PendingChange(setting, value, true) } }
+            val weak = setting.confirmWhenLooser
+            val again = { pending = PendingChange(setting, value, weak, true) }
+            context.withPhoneLock(model) { model.changeSetting(setting, value, weak, onIdentity = again) { pending = PendingChange(setting, value, true) } }
         }
     }
 
@@ -160,14 +162,16 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
         // typed again for this one change; forgotten with the question
         var password by remember(asked) { mutableStateOf("") }
         var code by remember(asked) { mutableStateOf("") }
-        val again = asksIdentity(asked.setting, asked.value)
-        val text = if (asked.weak) st("ssc_weak_confirm") else st("ssc_confirm_risk", mapOf("key" to asked.setting.key, "warning" to contractText(asked.setting.warning, Tr.language)))
+        val again = asked.identity || asksIdentity(asked.setting, asked.value)
+        val text = if (asked.identity) "" else if (asked.weak) st("ssc_weak_confirm") else st("ssc_confirm_risk", mapOf("key" to asked.setting.key, "warning" to contractText(asked.setting.warning, Tr.language)))
         AskAgain(
-            asked.setting.key, text + "\n\n" + asked.setting.key + " = " + saidValue(asked.value), st("ssc_confirm"), st("ssc_cancel"), true,
+            asked.setting.key, (if (text.isEmpty()) "" else text + "\n\n") + asked.setting.key + " = " + saidValue(asked.value), st("ssc_confirm"), st("ssc_cancel"), true,
             onConfirm = {
                 pending = null
                 val identity = if (again) Identity(password, code) else null
-                context.withPhoneLock(model) { model.changeSetting(asked.setting, asked.value, asked.weak || asked.setting.confirmWhenLooser, identity) { pending = PendingChange(asked.setting, asked.value, true) } }
+                val weak = asked.weak || asked.setting.confirmWhenLooser
+                val onIdentity = { pending = PendingChange(asked.setting, asked.value, weak, true) }
+                context.withPhoneLock(model) { model.changeSetting(asked.setting, asked.value, weak, identity, onIdentity) { pending = PendingChange(asked.setting, asked.value, true) } }
             },
             onDismiss = { pending = null },
             fields = if (!again) null else { {

@@ -133,9 +133,10 @@ class SettingsContractTest {
         assertFalse(asksIdentity(accounts, false))
         assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw","code":"123456"}""", writeBody(backup, true, true, identity))
         assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw"}""", writeBody(backup, true, true, Identity("pw", "  ")))
-        assertSameJson("""{"key":"backup_enabled","value":false}""", writeBody(backup, false, false, identity))
+        assertSameJson("""{"key":"backup_enabled","value":false}""", writeBody(backup, false, false))
         val other = copy.settings.single { it.key == "fabrication_enabled" }
-        assertSameJson("""{"key":"fabrication_enabled","value":true,"confirm_weak":true}""", writeBody(other, true, true, identity))
+        assertSameJson("""{"key":"fabrication_enabled","value":true,"confirm_weak":true}""", writeBody(other, true, true))
+        assertSameJson("""{"key":"fabrication_enabled","value":true,"confirm_weak":true,"account_password":"pw","code":"123456"}""", writeBody(other, true, true, identity))
     }
 
     @Test fun everyTextOfTheCopyIsInTheEightLanguages() {
@@ -414,6 +415,9 @@ class SettingsContractTest {
         var calls = 0
         val result = runBlocking { saveSetting({ _, _, _ -> calls += 1; throw ApiException(409, "weak_confirm_required", "looser") }, s, false, false) }
         assertEquals(SaveResult.NeedsWeakConfirm, result)
+        for (code in listOf("account_password_required", "account_code_required")) {
+            assertEquals(SaveResult.NeedsIdentity, runBlocking { saveSetting({ _, _, _ -> throw ApiException(403, code, "asked again") }, s, false, true) })
+        }
         assertEquals(1, calls)
     }
 

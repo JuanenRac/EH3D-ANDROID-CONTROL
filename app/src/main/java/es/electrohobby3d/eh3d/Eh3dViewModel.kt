@@ -924,9 +924,10 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Sends one change of a setting by the route its entry of the contract names (the screen has asked a second time when the risk is high). A value looser than recommended makes the server ask for
-     * `confirm_weak`: [onWeak] is called so the screen asks again, and nothing is sent twice by itself.
+     * `confirm_weak`: [onWeak] is called so the screen asks again, and nothing is sent twice by itself. A change that lowers the security is refused until the password (and the code) come with it:
+     * [onIdentity] is called so the screen asks for them and sends the same change once more.
      */
-    fun changeSetting(setting: Setting, value: Any?, confirmWeak: Boolean, identity: Identity? = null, onWeak: () -> Unit) {
+    fun changeSetting(setting: Setting, value: Any?, confirmWeak: Boolean, identity: Identity? = null, onIdentity: () -> Unit, onWeak: () -> Unit) {
         if (settingsBusy != null) return
         settingsBusy = setting.key
         settingsNotes = settingsNotes - setting.key
@@ -938,6 +939,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                         loadSettings()
                     }
                     SaveResult.NeedsWeakConfirm -> onWeak()
+                    SaveResult.NeedsIdentity -> onIdentity()
                     is SaveResult.Refused -> if (result.error.unauthorized) signOutQuietly() else {
                         val text = errorText(result.error)
                         settingsNotes = settingsNotes + (setting.key to SettingNote(false, text))
@@ -1562,8 +1564,6 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeMismatch() -> tr("El certificado del servidor no es el que se guardó la primera vez: no se conecta.")
         error.status == 0 -> tr("No se alcanza el servidor. Compruebe la dirección y que el teléfono está en la misma red.")
         error.code == "totp_required" -> tr("Introduzca el código de su aplicación de autenticación.")
-        error.code == "node_certificate_unconfirmed" -> tr("El certificado del nodo aún no está confirmado: compruébelo antes de actualizar.")
-        error.code == "node_certificate_changed" -> tr("El nodo muestra otro certificado que el confirmado y no se le ha enviado nada. Si el cambio es suyo, revoque el nodo y regístrelo otra vez en EH3D-STUDIO.")
         error.code == "totp_invalid" -> tr("Ese código no es correcto.")
         error.code == "totp_used" -> tr("Ese código ya se usó: espere al siguiente.")
         error.code == "bad_credentials" || error.code == "invalid_credentials" || error.status == 401 -> tr("Usuario o contraseña incorrectos.")
