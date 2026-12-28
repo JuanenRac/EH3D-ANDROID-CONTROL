@@ -38,6 +38,7 @@ import es.electrohobby3d.eh3d.model.Setting
 import es.electrohobby3d.eh3d.model.SettingsReaders
 import es.electrohobby3d.eh3d.model.SettingsTexts
 import es.electrohobby3d.eh3d.model.readSettings
+import es.electrohobby3d.eh3d.model.Identity
 import es.electrohobby3d.eh3d.model.saveSetting
 import es.electrohobby3d.eh3d.model.OrderGate
 import es.electrohobby3d.eh3d.model.PnpNode
@@ -810,13 +811,13 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
      * Sends one change of a setting by the route its entry of the contract names (the screen has asked a second time when the risk is high). A value looser than recommended makes the server ask for
      * `confirm_weak`: [onWeak] is called so the screen asks again, and nothing is sent twice by itself.
      */
-    fun changeSetting(setting: Setting, value: Any?, confirmWeak: Boolean, onWeak: () -> Unit) {
+    fun changeSetting(setting: Setting, value: Any?, confirmWeak: Boolean, identity: Identity? = null, onWeak: () -> Unit) {
         if (settingsBusy != null) return
         settingsBusy = setting.key
         settingsNotes = settingsNotes - setting.key
         viewModelScope.launch {
             try {
-                when (val result = saveSetting({ method, path, body -> api.writeSetting(method, path, body) }, setting, value, confirmWeak)) {
+                when (val result = saveSetting({ method, path, body -> api.writeSetting(method, path, body) }, setting, value, confirmWeak, identity)) {
                     is SaveResult.Saved -> {
                         settingsNotes = settingsNotes + (setting.key to SettingNote(true, SettingsTexts.text(if (result.restartRequired) "ssc_saved_restart" else "ssc_saved", Tr.language)))
                         loadSettings()

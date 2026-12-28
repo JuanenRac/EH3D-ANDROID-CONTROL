@@ -40,10 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.ControlKind
 import es.electrohobby3d.eh3d.model.EmbeddedContract
 import es.electrohobby3d.eh3d.model.HashState
+import es.electrohobby3d.eh3d.model.Identity
+import es.electrohobby3d.eh3d.model.asksIdentity
 import es.electrohobby3d.eh3d.model.LoadedContract
 import es.electrohobby3d.eh3d.model.MachineSetting
 import es.electrohobby3d.eh3d.model.Problem
@@ -96,7 +99,7 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
 
     /** A change a person asked for: a risky setting is asked first (and then sent with the confirmation the server may want); the rest goes straight. */
     val ask: (Setting, Any?) -> Unit = { setting, value ->
-        if (isHighRisk(setting)) {
+        if (isHighRisk(setting) || asksIdentity(setting, value)) {
             pending = PendingChange(setting, value, false)
         } else {
             context.withPhoneLock(model) { model.changeSetting(setting, value, setting.confirmWhenLooser) { pending = PendingChange(setting, value, true) } }
@@ -154,14 +157,27 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
 
     val asked = pending
     if (asked != null) {
+        // typed again for this one change; forgotten with the question
+        var password by remember(asked) { mutableStateOf("") }
+        var code by remember(asked) { mutableStateOf("") }
+        val again = asksIdentity(asked.setting, asked.value)
         val text = if (asked.weak) st("ssc_weak_confirm") else st("ssc_confirm_risk", mapOf("key" to asked.setting.key, "warning" to contractText(asked.setting.warning, Tr.language)))
         AskAgain(
             asked.setting.key, text + "\n\n" + asked.setting.key + " = " + saidValue(asked.value), st("ssc_confirm"), st("ssc_cancel"), true,
             onConfirm = {
                 pending = null
-                context.withPhoneLock(model) { model.changeSetting(asked.setting, asked.value, asked.weak || asked.setting.confirmWhenLooser) { pending = PendingChange(asked.setting, asked.value, true) } }
+                val identity = if (again) Identity(password, code) else null
+                context.withPhoneLock(model) { model.changeSetting(asked.setting, asked.value, asked.weak || asked.setting.confirmWhenLooser, identity) { pending = PendingChange(asked.setting, asked.value, true) } }
             },
             onDismiss = { pending = null },
+            fields = if (!again) null else { {
+                Text(tr("Para activar las copias de seguridad el servidor pide otra vez la contraseña y, si tiene el segundo paso, un código."), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    password, { password = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Contraseña")) },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Código de la app de autenticación o código de recuperación")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+            } },
         )
     }
 }

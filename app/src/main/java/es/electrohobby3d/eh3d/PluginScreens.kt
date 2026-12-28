@@ -268,11 +268,11 @@ fun NodeVersionCard(n: NodeVersion) {
 
 /** The second touch: a question with a button that does it and a button that leaves things as they are. */
 @Composable
-internal fun AskAgain(title: String, text: String, confirm: String, dismiss: String, danger: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun AskAgain(title: String, text: String, confirm: String, dismiss: String, danger: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, fields: (@Composable () -> Unit)? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { ObscuredDialogGuard(); Text(title, color = if (danger) Forge.Danger else Forge.Amber) },
-        text = { Text(text) },
+        text = { if (fields == null) Text(text) else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(text); fields() } },
         confirmButton = {
             Button(onConfirm, colors = ButtonDefaults.buttonColors(containerColor = if (danger) Forge.Danger else Forge.Amber, contentColor = if (danger) Forge.OnSignal else Forge.OnAccent)) { Text(confirm) }
         },
