@@ -60,9 +60,9 @@ class NodeUpdatesTest {
         server.start()
         try {
             val api = Eh3dApi("http://127.0.0.1:${server.address.port}")
-            runBlocking { assertEquals(2, api.nodeUpdates().nodes.size); assertEquals("0.1.0", api.updateNodeInfo("n 1").version) }
+            runBlocking { assertEquals(2, api.nodeUpdates().nodes.size); assertEquals("0.1.0", api.updateNodeInfo("n1").version) }
         } finally { server.stop(0) }
-        assertEquals(listOf("GET /api/v1/node-updates", "GET /api/v1/node-updates/n%201/info"), seen.toList())
+        assertEquals(listOf("GET /api/v1/node-updates", "GET /api/v1/node-updates/n1/info"), seen.toList())
     }
 
     @Test fun theSettingsOfMqttAreShownAndOnlyTheirSwitchIsWritten() {

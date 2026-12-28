@@ -52,7 +52,12 @@ import es.electrohobby3d.eh3d.model.RetryRules
 import es.electrohobby3d.eh3d.model.MachineSafety
 import es.electrohobby3d.eh3d.model.PnpNode
 import es.electrohobby3d.eh3d.model.NodeUpdateList
+import es.electrohobby3d.eh3d.model.LotResults
 import es.electrohobby3d.eh3d.model.NodeVersion
+import es.electrohobby3d.eh3d.model.StoreProject
+import es.electrohobby3d.eh3d.model.parseLotResults
+import es.electrohobby3d.eh3d.model.parseStoreEh3dFiles
+import es.electrohobby3d.eh3d.model.parseStoreProjects
 import es.electrohobby3d.eh3d.model.UpdateNodeInfo
 import es.electrohobby3d.eh3d.model.parseNodeUpdates
 import es.electrohobby3d.eh3d.model.parseUpdateNodeInfo
@@ -394,6 +399,17 @@ open class Eh3dApi(
 
     /** What one node says now: the server asks it and nothing is written on it (read only). */
     suspend fun updateNodeInfo(id: String): UpdateNodeInfo = parseUpdateNodeInfo(call("/node-updates/${q(id)}/info")) ?: throw ApiException(200, "bad_json", "the answer has no version")
+
+    /** The projects one application keeps in the store of the server (read only). */
+    suspend fun storeProjects(app: String): List<StoreProject> = parseStoreProjects(call("/apps/${q(app)}/projects?limit=200")) ?: throw ApiException(200, "bad_json", "the answer is not the list of projects")
+
+    /** The `.eh3d` files of one project of the store (read only). */
+    suspend fun storeEh3dFiles(app: String, id: String): List<String> =
+        parseStoreEh3dFiles(call("/apps/${q(app)}/projects/${q(id).replace("+", "%20")}/files")) ?: throw ApiException(200, "bad_json", "the answer is not the list of files")
+
+    /** The production lots of one `.eh3d` file (read only; `409 fabrication_off` while the switch is off). */
+    suspend fun lotResults(app: String, id: String, file: String): LotResults =
+        parseLotResults(call("/apps/${q(app)}/projects/${q(id).replace("+", "%20")}/fabrication/branches/production?file=${q(file)}")) ?: throw ApiException(200, "bad_json", "the answer is not the lots of the file")
 
     /**
      * The 3D printers the server watches, read only: this GET is the only thing the phone asks about them (a server with the list switched off answers 501). An answer that is not the contract

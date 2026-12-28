@@ -63,6 +63,12 @@ fun MorePage(model: Eh3dViewModel) {
                 Text(if (model.notices.unread.isEmpty()) "›" else model.notices.unread.size.toString(), color = Forge.Amber)
             }
         }
+        Card {
+            Row(Modifier.fillMaxWidth().clickable { model.open(Page.LotResultsPage) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Resultados de lote"), Modifier.weight(1f), color = Forge.Text)
+                Text("›", color = Forge.Amber)
+            }
+        }
         TwoStepCard(model)
         if (model.sessionList.isNotEmpty()) Card {
             Title(tr("Sesiones abiertas"))
