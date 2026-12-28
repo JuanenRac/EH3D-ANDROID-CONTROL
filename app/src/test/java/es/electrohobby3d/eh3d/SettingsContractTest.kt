@@ -12,6 +12,8 @@ package es.electrohobby3d.eh3d
 import com.sun.net.httpserver.HttpServer
 import es.electrohobby3d.eh3d.model.CONTRACT_LANGS
 import es.electrohobby3d.eh3d.model.ControlKind
+import es.electrohobby3d.eh3d.model.Identity
+import es.electrohobby3d.eh3d.model.asksIdentity
 import es.electrohobby3d.eh3d.model.Problem
 import es.electrohobby3d.eh3d.model.SaveResult
 import es.electrohobby3d.eh3d.model.Setting
@@ -76,7 +78,7 @@ class SettingsContractTest {
 
     @Test fun theCopyIsTheContractOfTheServerWith160SettingsInEighteenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(173, copy.settings.size)
+        assertEquals(174, copy.settings.size)
         assertEquals(18, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
@@ -121,6 +123,18 @@ class SettingsContractTest {
         assertSameJson("""{"key":"printer_idle_heat_off","value":false,"confirm_weak":true}""", writeBody(off, false, true))
     }
 
+    @Test fun switchingTheBackupOnSendsThePasswordAndTheCodeAgainAndNothingElseDoes() {
+        val backup = copy.settings.single { it.key == "backup_enabled" }
+        val identity = Identity("pw", "123 456")
+        assertTrue(asksIdentity(backup, true))
+        assertFalse(asksIdentity(backup, false))
+        assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw","code":"123456"}""", writeBody(backup, true, true, identity))
+        assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw"}""", writeBody(backup, true, true, Identity("pw", "  ")))
+        assertSameJson("""{"key":"backup_enabled","value":false}""", writeBody(backup, false, false, identity))
+        val other = copy.settings.single { it.key == "fabrication_enabled" }
+        assertSameJson("""{"key":"fabrication_enabled","value":true,"confirm_weak":true}""", writeBody(other, true, true, identity))
+    }
+
     @Test fun everyTextOfTheCopyIsInTheEightLanguages() {
         for (s in copy.settings) for ((field, texts) in listOf("label" to s.label, "help" to s.help, "warning" to s.warning)) {
             for (lang in CONTRACT_LANGS) assertTrue("${s.key} $field $lang", !texts[lang].isNullOrBlank())
@@ -131,7 +145,7 @@ class SettingsContractTest {
     @Test fun theTwentyKeysOfThePolicyHaveTheirRouteAndTheOthersAreSetInTheFile() {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
-        assertEquals(40, policy.size)
+        assertEquals(41, policy.size)
         assertEquals(89, file.size)
         assertEquals(44, copy.settings.count { it.write.via == "api" })
         assertEquals(11, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })

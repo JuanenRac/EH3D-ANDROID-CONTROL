@@ -301,11 +301,21 @@ fun parseTyped(s: Setting, input: String, ceiling: Long? = null): Typed = when (
     else -> Typed.Bad(Problem.Text)
 }
 
+/** The password of the login typed again, and the code of the second step when the person has it on. Used for one request and dropped; never stored. */
+data class Identity(val password: String, val code: String)
+
+/** Whether the server asks for the password (and the code) again before it takes this change: switching the backup on (docs/AUTH.md of EH3D-SERVER, "Asked again"). */
+fun asksIdentity(s: Setting, value: Any?): Boolean = s.key == "backup_enabled" && value == true
+
 /** The body of the write of a setting; a value of the security page that is looser than recommended is sent with `confirm_weak`. */
-fun writeBody(s: Setting, value: Any?, confirmWeak: Boolean): String {
+fun writeBody(s: Setting, value: Any?, confirmWeak: Boolean, identity: Identity? = null): String {
     val json = JSONObject().put("key", s.key)
     json.put("value", if (value is List<*>) JSONArray(value) else value)
     if (confirmWeak && s.write.via == "policy") json.put("confirm_weak", true)
+    if (identity != null && asksIdentity(s, value)) {
+        json.put("account_password", identity.password)
+        TwoStep.clean(identity.code).takeIf { it.isNotEmpty() }?.let { json.put("code", it) }
+    }
     return json.toString()
 }
 
@@ -321,10 +331,10 @@ fun restartRequired(answer: String, s: Setting): Boolean {
  * Sends one change by the method and the route that the entry of the contract names. [send] makes the request (method, path without `/api/v1`, body) and answers the text of the reply.
  * The server asking for `confirm_weak` is [SaveResult.NeedsWeakConfirm]; any other refusal is [SaveResult.Refused] with the error as it came.
  */
-suspend fun saveSetting(send: suspend (String, String, String) -> String, s: Setting, value: Any?, confirmWeak: Boolean): SaveResult {
+suspend fun saveSetting(send: suspend (String, String, String) -> String, s: Setting, value: Any?, confirmWeak: Boolean, identity: Identity? = null): SaveResult {
     require(canWriteSetting("admin", s)) { "${s.key} is not written through the API" }
     return try {
-        val answer = send((s.write.method ?: "PUT").uppercase(), writePath(s), writeBody(s, value, confirmWeak))
+        val answer = send((s.write.method ?: "PUT").uppercase(), writePath(s), writeBody(s, value, confirmWeak, identity))
         SaveResult.Saved(restartRequired(answer, s))
     } catch (error: CancellationException) {
         throw error
