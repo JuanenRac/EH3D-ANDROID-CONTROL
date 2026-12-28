@@ -157,7 +157,7 @@ class PhoneGuardsTest {
 
     @Test fun everyReleaseMoveByHandAndChangeOfSafetyOnAScreenIsBehindThePhonesLock() {
         val guarded = listOf("model.releaseWork(", "model.unlockHand(", "model.changeSetting(", "model.setSpindle(", "model.chooseHoldSettings(", "model.chooseConfirmStart(false)",
-            "model.chooseFilterObscured(false)", "model.chooseAskPhoneLock(false)", "ServerTrust.forget(", "ServerTrust.choosePinning(false)", "model.laserAdjust(", "model.bambuForgetCertificate(")
+            "model.chooseFilterObscured(false)", "model.chooseAskPhoneLock(false)", "ServerTrust.forget(", "ServerTrust.choosePinning(false)", "model.laserAdjust(", "model.bambuForgetCertificate(", "model.sendNodeImage(", "model.confirmNodeCertificate(")
         val lines = screenLines()
         for (call in guarded) {
             val found = lines.filter { call in it }

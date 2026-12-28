@@ -51,7 +51,15 @@ import es.electrohobby3d.eh3d.model.RefreshRule
 import es.electrohobby3d.eh3d.model.RetryRules
 import es.electrohobby3d.eh3d.model.MachineSafety
 import es.electrohobby3d.eh3d.model.PnpNode
+import es.electrohobby3d.eh3d.model.CheckedImage
+import es.electrohobby3d.eh3d.model.Identity
 import es.electrohobby3d.eh3d.model.NodeUpdateList
+import es.electrohobby3d.eh3d.model.certificateBody
+import es.electrohobby3d.eh3d.model.parseShownCertificate
+import es.electrohobby3d.eh3d.model.imageBody
+import es.electrohobby3d.eh3d.model.parseCheckedImage
+import es.electrohobby3d.eh3d.model.parseRestarting
+import es.electrohobby3d.eh3d.model.sendBody
 import es.electrohobby3d.eh3d.model.LotResults
 import es.electrohobby3d.eh3d.model.NodeVersion
 import es.electrohobby3d.eh3d.model.StoreProject
@@ -281,6 +289,12 @@ open class Eh3dApi(
     /** Longer than the server can wait for a machine (its setting goes up to 60 s, plus 12 s). */
     private val STOP_ALL_WAIT_S = 75
 
+    /** Longer than the server takes to ask a node and send it an image (120 s for the upload alone). */
+    private val NODE_SEND_WAIT_S = 150
+
+    /** The image goes up with the check, and the server asks the node before it answers. */
+    private val NODE_CHECK_WAIT_S = 60
+
     suspend fun health(): String = JSONObject(call("/health")).optString("version")
 
     /** What the server says about the version of the app it offers (a server of before has no such route and answers 404). */
@@ -394,11 +408,34 @@ open class Eh3dApi(
     /** The firmware version of each node next to the one the server expects (read only; `501 node_versions_off` while the server does not read them). */
     suspend fun nodeVersions(): List<NodeVersion> = parseNodeVersions(call("/nodes/versions"))
 
-    /** The drilling nodes registered for firmware updates and whether the updates are on (read only, administrator; the phone has no order for them). */
+    /** The drilling nodes registered for firmware updates and whether the updates are on (administrator; the phone registers and revokes none). */
     suspend fun nodeUpdates(): NodeUpdateList = parseNodeUpdates(call("/node-updates")) ?: throw ApiException(200, "bad_json", "the answer is not the list of the nodes")
 
     /** What one node says now: the server asks it and nothing is written on it (read only). */
     suspend fun updateNodeInfo(id: String): UpdateNodeInfo = parseUpdateNodeInfo(call("/node-updates/${q(id)}/info")) ?: throw ApiException(200, "bad_json", "the answer has no version")
+
+    /** The fingerprint of the certificate a node reached over HTTPS shows now (`GET .../certificate`): only the handshake, nothing is sent to the node. */
+    suspend fun nodeCertificate(id: String): String =
+        parseShownCertificate(call("/node-updates/${q(id)}/certificate")) ?: throw ApiException(200, "bad_json", "the answer has no fingerprint")
+
+    /** Trusts that certificate, after the person compared it, with the password typed again (`POST .../certificate`). The server never replaces a confirmed one. */
+    suspend fun confirmNodeCertificate(id: String, sha256: String, identity: Identity) { call("/node-updates/${q(id)}/certificate", "POST", certificateBody(sha256, identity)) }
+
+    /** Has the server check an image and its signature for a node (`POST .../image`): nothing is written on the node. */
+    suspend fun checkNodeImage(id: String, image: ByteArray, signature: String): CheckedImage {
+        val path = "/node-updates/${q(id)}/image"
+        renewIfDue(path)
+        val answer = once(path, "POST", imageBody(image, signature), maxOf(settings.timeoutS, NODE_CHECK_WAIT_S))
+        return parseCheckedImage(answer) ?: throw ApiException(200, "bad_json", "the answer is not the check of an image")
+    }
+
+    /** Confirms that very image with the password typed again (`POST .../send`): one request, sent once, and the node restarts. The upload to the node may take minutes. */
+    suspend fun sendNodeImage(id: String, sha256: String, identity: Identity) {
+        val path = "/node-updates/${q(id)}/send"
+        renewIfDue(path)
+        val answer = once(path, "POST", sendBody(sha256, identity), maxOf(settings.timeoutS, NODE_SEND_WAIT_S))
+        if (!parseRestarting(answer)) throw ApiException(200, "bad_json", "the answer does not say the node is restarting")
+    }
 
     /** The projects one application keeps in the store of the server (read only). */
     suspend fun storeProjects(app: String): List<StoreProject> = parseStoreProjects(call("/apps/${q(app)}/projects?limit=200")) ?: throw ApiException(200, "bad_json", "the answer is not the list of projects")

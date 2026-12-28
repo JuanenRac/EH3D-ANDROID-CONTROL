@@ -78,7 +78,7 @@ class SettingsContractTest {
 
     @Test fun theCopyIsTheContractOfTheServerWith160SettingsInEighteenGroups() {
         assertEquals("eh3d.settings.contract/1", copy.schema)
-        assertEquals(174, copy.settings.size)
+        assertEquals(175, copy.settings.size)
         assertEquals(18, copy.groups.size)
         assertEquals(CONTRACT_LANGS, copy.languages)
         assertEquals(copy.settings.size, copy.settings.map { it.key }.toSet().size)
@@ -128,11 +128,15 @@ class SettingsContractTest {
         val identity = Identity("pw", "123 456")
         assertTrue(asksIdentity(backup, true))
         assertFalse(asksIdentity(backup, false))
+        val accounts = parseContract(File("src/main/assets/settings-contract.json").readText(Charsets.UTF_8))!!.settings.first { it.key == "tokens_manage_accounts" }
+        assertTrue(asksIdentity(accounts, true))
+        assertFalse(asksIdentity(accounts, false))
         assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw","code":"123456"}""", writeBody(backup, true, true, identity))
         assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw"}""", writeBody(backup, true, true, Identity("pw", "  ")))
-        assertSameJson("""{"key":"backup_enabled","value":false}""", writeBody(backup, false, false, identity))
+        assertSameJson("""{"key":"backup_enabled","value":false}""", writeBody(backup, false, false))
         val other = copy.settings.single { it.key == "fabrication_enabled" }
-        assertSameJson("""{"key":"fabrication_enabled","value":true,"confirm_weak":true}""", writeBody(other, true, true, identity))
+        assertSameJson("""{"key":"fabrication_enabled","value":true,"confirm_weak":true}""", writeBody(other, true, true))
+        assertSameJson("""{"key":"fabrication_enabled","value":true,"confirm_weak":true,"account_password":"pw","code":"123456"}""", writeBody(other, true, true, identity))
     }
 
     @Test fun everyTextOfTheCopyIsInTheEightLanguages() {
@@ -145,7 +149,7 @@ class SettingsContractTest {
     @Test fun theTwentyKeysOfThePolicyHaveTheirRouteAndTheOthersAreSetInTheFile() {
         val policy = copy.settings.filter { it.write.via == "policy" }
         val file = copy.settings.filter { it.write.via == "file" }
-        assertEquals(41, policy.size)
+        assertEquals(42, policy.size)
         assertEquals(89, file.size)
         assertEquals(44, copy.settings.count { it.write.via == "api" })
         assertEquals(11, copy.settings.count { it.write.via == "api" && it.write.mode == "any" })
@@ -411,6 +415,9 @@ class SettingsContractTest {
         var calls = 0
         val result = runBlocking { saveSetting({ _, _, _ -> calls += 1; throw ApiException(409, "weak_confirm_required", "looser") }, s, false, false) }
         assertEquals(SaveResult.NeedsWeakConfirm, result)
+        for (code in listOf("account_password_required", "account_code_required")) {
+            assertEquals(SaveResult.NeedsIdentity, runBlocking { saveSetting({ _, _, _ -> throw ApiException(403, code, "asked again") }, s, false, true) })
+        }
         assertEquals(1, calls)
     }
 
