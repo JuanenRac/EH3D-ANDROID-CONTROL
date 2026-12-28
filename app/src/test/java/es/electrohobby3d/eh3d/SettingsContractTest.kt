@@ -128,6 +128,9 @@ class SettingsContractTest {
         val identity = Identity("pw", "123 456")
         assertTrue(asksIdentity(backup, true))
         assertFalse(asksIdentity(backup, false))
+        val accounts = parseContract(File("src/main/assets/settings-contract.json").readText(Charsets.UTF_8))!!.settings.first { it.key == "tokens_manage_accounts" }
+        assertTrue(asksIdentity(accounts, true))
+        assertFalse(asksIdentity(accounts, false))
         assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw","code":"123456"}""", writeBody(backup, true, true, identity))
         assertSameJson("""{"key":"backup_enabled","value":true,"confirm_weak":true,"account_password":"pw"}""", writeBody(backup, true, true, Identity("pw", "  ")))
         assertSameJson("""{"key":"backup_enabled","value":false}""", writeBody(backup, false, false, identity))

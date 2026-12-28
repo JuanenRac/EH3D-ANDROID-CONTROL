@@ -304,8 +304,8 @@ fun parseTyped(s: Setting, input: String, ceiling: Long? = null): Typed = when (
 /** The password of the login typed again, and the code of the second step when the person has it on. Used for one request and dropped; never stored. */
 data class Identity(val password: String, val code: String)
 
-/** Whether the server asks for the password (and the code) again before it takes this change: switching the backup on (docs/AUTH.md of EH3D-SERVER, "Asked again"). */
-fun asksIdentity(s: Setting, value: Any?): Boolean = s.key == "backup_enabled" && value == true
+/** Whether the server asks for the password (and the code) again before it takes this change: switching the backup or the accounts of the programs on (docs/AUTH.md of EH3D-SERVER, "Asked again"). */
+fun asksIdentity(s: Setting, value: Any?): Boolean = (s.key == "backup_enabled" || s.key == "tokens_manage_accounts") && value == true
 
 /** The body of the write of a setting; a value of the security page that is looser than recommended is sent with `confirm_weak`. */
 fun writeBody(s: Setting, value: Any?, confirmWeak: Boolean, identity: Identity? = null): String {

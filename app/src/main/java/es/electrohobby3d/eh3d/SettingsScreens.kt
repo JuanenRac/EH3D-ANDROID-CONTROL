@@ -171,7 +171,7 @@ fun ServerSettingsPage(model: Eh3dViewModel) {
             },
             onDismiss = { pending = null },
             fields = if (!again) null else { {
-                Text(tr("Para activar las copias de seguridad el servidor pide otra vez la contraseña y, si tiene el segundo paso, un código."), style = MaterialTheme.typography.bodySmall)
+                Text(tr("El servidor pide otra vez la contraseña y, si tiene el segundo paso, un código."), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     password, { password = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Contraseña")) },
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

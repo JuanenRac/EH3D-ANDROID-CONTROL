@@ -43,7 +43,12 @@ import es.electrohobby3d.eh3d.model.saveSetting
 import es.electrohobby3d.eh3d.model.OrderGate
 import es.electrohobby3d.eh3d.model.PnpNode
 import es.electrohobby3d.eh3d.model.LotResults
+import es.electrohobby3d.eh3d.model.readCapped
+import es.electrohobby3d.eh3d.model.MAX_FIRMWARE_BYTES
+import es.electrohobby3d.eh3d.model.MAX_SIGNATURE_BYTES
 import es.electrohobby3d.eh3d.model.NodeUpdateList
+import es.electrohobby3d.eh3d.model.keepsCheckedImage
+import es.electrohobby3d.eh3d.model.updateMayBeRunning
 import es.electrohobby3d.eh3d.model.StoreProject
 import es.electrohobby3d.eh3d.model.NodeVersion
 import es.electrohobby3d.eh3d.model.UpdateNodeInfo
@@ -230,6 +235,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var updateNodeInfos by mutableStateOf(emptyMap<String, UpdateNodeInfo>()); private set
     var updateNodeReading by mutableStateOf(emptySet<String>()); private set
     var updateNodeErrors by mutableStateOf(emptyMap<String, String>()); private set
+    /** The update being prepared, of one node at a time: the two files, what the server said of them and what became of the confirmation. */
+    var nodeFlash by mutableStateOf<NodeFlash?>(null); private set
     var lots by mutableStateOf(LotBrowse()); private set
     private var lotAsk = 0
     /** The page of the settings: the contract (the live one, or the copy of the app read-only), what became of each change and the key that is being saved. */
@@ -740,7 +747,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun forgetLots() { lotAsk++; lots = LotBrowse() }
 
-    private fun forgetNodeUpdates() { nodeUpdates = null; updateNodeInfos = emptyMap(); updateNodeReading = emptySet(); updateNodeErrors = emptyMap() }
+    private fun forgetNodeUpdates() { nodeUpdates = null; updateNodeInfos = emptyMap(); updateNodeReading = emptySet(); updateNodeErrors = emptyMap(); nodeFlash = null }
 
     /** Reads the nodes registered for firmware updates; only an administrator is allowed to, and a server without the route shows nothing. */
     fun loadNodeUpdates() {
@@ -766,6 +773,114 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: ApiException) {
                 if (error.unauthorized) signOutQuietly() else if (login != null) updateNodeErrors = updateNodeErrors + (id to errorText(error))
             } finally { updateNodeReading = updateNodeReading - id }
+        }
+    }
+
+    /** Opens the update of one node, or closes it with null. Nothing is opened while an image is on its way. */
+    fun chooseNodeUpdate(id: String?) {
+        if (!canAdmin || nodeFlash?.busy == true) return
+        nodeFlash = id?.let { NodeFlash(it) }
+    }
+
+    fun pickNodeImage(uri: android.net.Uri) = pickNodeFile(uri, MAX_FIRMWARE_BYTES) { flash, name, bytes -> flash.copy(imageName = name, image = bytes) }
+
+    fun pickNodeSignature(uri: android.net.Uri) = pickNodeFile(uri, MAX_SIGNATURE_BYTES) { flash, name, bytes -> flash.copy(signatureName = name, signature = String(bytes, Charsets.UTF_8)) }
+
+    /** Reads a file of the phone into the update that is open; a new file drops the check of the old ones. */
+    private fun pickNodeFile(uri: android.net.Uri, limit: Int, put: (NodeFlash, String, ByteArray) -> NodeFlash) {
+        val node = nodeFlash?.node ?: return
+        viewModelScope.launch {
+            val picked = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = getApplication<Application>().contentResolver
+                    var name = ""
+                    resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0).orEmpty() }
+                    name to resolver.openInputStream(uri)!!.use { readCapped(it, limit) }
+                }.getOrNull()
+            }
+            val flash = nodeFlash?.takeIf { it.node == node && !it.busy } ?: return@launch
+            val bytes = picked?.second
+            nodeFlash = when {
+                picked == null -> flash.copy(error = tr("No se pudo leer el archivo."))
+                bytes == null -> flash.copy(error = tr("El archivo es demasiado grande."))
+                else -> put(flash, picked.first, bytes).copy(checked = null, done = false, error = null)
+            }
+        }
+    }
+
+    /** Sends the two files to the server to be checked. Nothing is written on the node. */
+    fun checkNodeImage() {
+        val flash = nodeFlash ?: return
+        val image = flash.image ?: return
+        if (!canAdmin || flash.busy || flash.signature.isEmpty()) return
+        nodeFlash = flash.copy(busy = true, checked = null, done = false, error = null)
+        viewModelScope.launch {
+            try {
+                val checked = api.checkNodeImage(flash.node, image, flash.signature)
+                if (login != null && nodeFlash?.node == flash.node) nodeFlash = flash.copy(busy = false, checked = checked, done = false, error = null)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (nodeFlash?.node == flash.node) nodeFlash = flash.copy(busy = false, checked = null, error = errorText(error))
+            }
+        }
+    }
+
+    /** Asks the server which certificate the node shows, for the person to compare it with the one of the panel of the node. */
+    fun readNodeCertificate() {
+        val flash = nodeFlash ?: return
+        if (!canAdmin || flash.busy) return
+        nodeFlash = flash.copy(busy = true, certificate = null, error = null)
+        viewModelScope.launch {
+            try {
+                val shown = api.nodeCertificate(flash.node)
+                if (login != null && nodeFlash?.node == flash.node) nodeFlash = flash.copy(busy = false, certificate = shown, error = null)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (nodeFlash?.node == flash.node) nodeFlash = flash.copy(busy = false, certificate = null, error = errorText(error))
+            }
+        }
+    }
+
+    /** Trusts the certificate that is on screen, with the password (and the code) typed for this one request. The list is read again afterwards. */
+    fun confirmNodeCertificate(identity: Identity) {
+        val flash = nodeFlash ?: return
+        val shown = flash.certificate ?: return
+        if (!canAdmin || flash.busy) return
+        nodeFlash = flash.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                api.confirmNodeCertificate(flash.node, shown, identity)
+                if (login != null) { nodeFlash = NodeFlash(flash.node); loadNodeUpdates() }
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (login != null) {
+                    nodeFlash = flash.copy(busy = false, certificate = shown.takeIf { keepsCheckedImage(error.code) }, error = errorText(error))
+                    if (error.code == "node_certificate_changed") loadNodeUpdates()
+                }
+            }
+        }
+    }
+
+    /**
+     * Confirms the checked image with the password (and the code) typed for this one request and dropped. Sent once: without an answer the screen says the node may be
+     * updating and asks to read its version, it never sends it again by itself.
+     */
+    fun sendNodeImage(identity: Identity) {
+        val flash = nodeFlash ?: return
+        val checked = flash.checked ?: return
+        if (!canAdmin || flash.busy) return
+        nodeFlash = flash.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                api.sendNodeImage(flash.node, checked.sha256, identity)
+                updateNodeInfos = updateNodeInfos - flash.node
+                if (login != null) nodeFlash = NodeFlash(flash.node, done = true)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (login != null) {
+                    val unknown = updateMayBeRunning(error.status, error.neverSent)
+                    nodeFlash = flash.copy(
+                        busy = false, checked = checked.takeIf { keepsCheckedImage(error.code) },
+                        error = if (unknown) tr("No ha llegado respuesta: puede que el nodo se esté actualizando. Lea su versión antes de volver a enviar.") else errorText(error),
+                    )
+                }
+            }
         }
     }
 
@@ -1447,6 +1562,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeMismatch() -> tr("El certificado del servidor no es el que se guardó la primera vez: no se conecta.")
         error.status == 0 -> tr("No se alcanza el servidor. Compruebe la dirección y que el teléfono está en la misma red.")
         error.code == "totp_required" -> tr("Introduzca el código de su aplicación de autenticación.")
+        error.code == "node_certificate_unconfirmed" -> tr("El certificado del nodo aún no está confirmado: compruébelo antes de actualizar.")
+        error.code == "node_certificate_changed" -> tr("El nodo muestra otro certificado que el confirmado y no se le ha enviado nada. Si el cambio es suyo, revoque el nodo y regístrelo otra vez en EH3D-STUDIO.")
         error.code == "totp_invalid" -> tr("Ese código no es correcto.")
         error.code == "totp_used" -> tr("Ese código ya se usó: espere al siguiente.")
         error.code == "bad_credentials" || error.code == "invalid_credentials" || error.status == 401 -> tr("Usuario o contraseña incorrectos.")
