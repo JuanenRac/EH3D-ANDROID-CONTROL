@@ -41,7 +41,11 @@ import es.electrohobby3d.eh3d.model.readSettings
 import es.electrohobby3d.eh3d.model.saveSetting
 import es.electrohobby3d.eh3d.model.OrderGate
 import es.electrohobby3d.eh3d.model.PnpNode
+import es.electrohobby3d.eh3d.model.LotResults
+import es.electrohobby3d.eh3d.model.NodeUpdateList
+import es.electrohobby3d.eh3d.model.StoreProject
 import es.electrohobby3d.eh3d.model.NodeVersion
+import es.electrohobby3d.eh3d.model.UpdateNodeInfo
 import es.electrohobby3d.eh3d.model.keepsDetail
 import es.electrohobby3d.eh3d.model.mayHaveArrived
 import es.electrohobby3d.eh3d.model.mayOrder
@@ -109,6 +113,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
 
+/** What the page of the lot results has read so far: each step is null until the server answered it. */
+data class LotBrowse(
+    val app: String = "studio", val projects: List<StoreProject>? = null, val project: StoreProject? = null, val files: List<String>? = null, val file: String? = null,
+    val results: LotResults? = null, val loading: Boolean = false, val error: String? = null,
+)
+
 /** The pages of the app; the back button walks back through the ones that were opened. */
 sealed interface Page {
     data object Home : Page
@@ -124,6 +134,8 @@ sealed interface Page {
     data object Attachments : Page
     /** Every setting and switch of the server, drawn from its contract. */
     data object ServerSettings : Page
+    /** The results of the production lots, read only. */
+    data object LotResultsPage : Page
     data class Machine(val id: String) : Page
     data class JobPage(val id: String) : Page
     /** The page that prepares a job on a machine: what to do, the file, its tools and where to start. */
@@ -211,6 +223,14 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     /** The travel check and the loosened rules of the jobs on screen, by job id; the view of a job does not change, so it is asked once. */
     var workChecks by mutableStateOf(emptyMap<String, WorkCheck>()); private set
     var switches by mutableStateOf(emptyList<PolicySwitch>()); private set
+    /** The firmware updates of the drilling nodes, read only; null while the page has nothing to show (not an administrator, or a server without them). */
+    var nodeUpdates by mutableStateOf<NodeUpdateList?>(null); private set
+    /** What each node said when it was last asked, and the ones being asked now or that did not answer, by id of the node. */
+    var updateNodeInfos by mutableStateOf(emptyMap<String, UpdateNodeInfo>()); private set
+    var updateNodeReading by mutableStateOf(emptySet<String>()); private set
+    var updateNodeErrors by mutableStateOf(emptyMap<String, String>()); private set
+    var lots by mutableStateOf(LotBrowse()); private set
+    private var lotAsk = 0
     /** The page of the settings: the contract (the live one, or the copy of the app read-only), what became of each change and the key that is being saved. */
     var settingsView by mutableStateOf<LoadedContract?>(null); private set
     /** The tag and the answer of the last light view of the settings (`GET /settings/values`), and the token they were read with: another login forgets them. */
@@ -411,7 +431,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         twoStep = TwoStepUi()
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
+        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); forgetNodeUpdates(); forgetLots(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -717,6 +737,60 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun forgetLots() { lotAsk++; lots = LotBrowse() }
+
+    private fun forgetNodeUpdates() { nodeUpdates = null; updateNodeInfos = emptyMap(); updateNodeReading = emptySet(); updateNodeErrors = emptyMap() }
+
+    /** Reads the nodes registered for firmware updates; only an administrator is allowed to, and a server without the route shows nothing. */
+    fun loadNodeUpdates() {
+        if (!canAdmin) { forgetNodeUpdates(); return }
+        viewModelScope.launch {
+            try {
+                val list = api.nodeUpdates()
+                if (login != null) { nodeUpdates = list; updateNodeInfos = emptyMap(); updateNodeErrors = emptyMap() }
+            } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else if (error.status != 0) forgetNodeUpdates() }
+        }
+    }
+
+    /** Asks one node, through the server, which version it runs. Nothing is written on the node. */
+    fun readUpdateNode(id: String) {
+        if (!canAdmin || id in updateNodeReading) return
+        updateNodeReading = updateNodeReading + id
+        updateNodeInfos = updateNodeInfos - id
+        updateNodeErrors = updateNodeErrors - id
+        viewModelScope.launch {
+            try {
+                val info = api.updateNodeInfo(id)
+                if (login != null) updateNodeInfos = updateNodeInfos + (id to info)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (login != null) updateNodeErrors = updateNodeErrors + (id to errorText(error))
+            } finally { updateNodeReading = updateNodeReading - id }
+        }
+    }
+
+    /** One step of the page of the lot results. An answer that arrives after another step was asked for is dropped. */
+    private fun lotStep(next: LotBrowse, work: suspend (LotBrowse) -> LotBrowse) {
+        val ask = ++lotAsk
+        lots = next.copy(loading = true, error = null)
+        viewModelScope.launch {
+            try {
+                val done = work(next)
+                if (ask == lotAsk && login != null) lots = done.copy(loading = false, error = null)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (ask == lotAsk && login != null) lots = next.copy(loading = false, error = errorText(error))
+            }
+        }
+    }
+
+    fun lotOpenApp(app: String) = lotStep(LotBrowse(app = app)) { it.copy(projects = api.storeProjects(app)) }
+
+    fun lotOpenProject(project: StoreProject) = lotStep(lots.copy(project = project, files = null, file = null, results = null)) { it.copy(files = api.storeEh3dFiles(it.app, project.id)) }
+
+    fun lotOpenFile(file: String) {
+        val project = lots.project ?: return
+        lotStep(lots.copy(file = file, results = null)) { it.copy(results = api.lotResults(it.app, project.id, file)) }
+    }
+
     /**
      * Reads the settings of the server: the full contract for an administrator; for any other login (or an administrator whose token cannot read the contract) the values in force of the light view
      * with the labels of the copy of the app, read-only, asking again with the ETag of the last answer; when neither can be read, the copy alone with the reason.
@@ -929,7 +1003,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); forgetNodeUpdates(); forgetLots(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {
