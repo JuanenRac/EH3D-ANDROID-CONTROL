@@ -165,7 +165,7 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
 /** The `.3mf` files of a Bambu Lab printer read over the network: list and save a copy on the phone. Nothing is uploaded, deleted or printed. */
 @Composable
 fun PrinterFilesBlock(w: WorkMachine, model: Eh3dViewModel) {
-    if (w.plugin != "bambu" || !model.canOperate || w.lines.none { it.first == "source" && it.second == "network" }) return
+    if (w.plugin != "bambu" || !model.canOperate || w.detail.none { it.first == "source" && it.second == "network" }) return
     val state = model.printerFiles[w.id]
     var chosen by remember { mutableStateOf<PrinterFile?>(null) }
     val place = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
