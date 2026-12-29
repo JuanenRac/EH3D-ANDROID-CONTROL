@@ -61,7 +61,7 @@ class ServerErrorsContractTest {
         load()
         val without = addedLater.filter { code -> ServerErrors.LANGUAGES.any { language -> ServerErrors.text(code, language) == null } }
         assertEquals(emptyList<String>(), without)
-        assertEquals(118, addedLater.size)
+        assertEquals(119, addedLater.size)
         assertEquals(addedLater.size, addedLater.toSet().size)
     }
 
