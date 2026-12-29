@@ -43,5 +43,6 @@ fun noticeSentence(kind: String): String = when (kind) {
     "job.failed" -> "Un trabajo ha fallado."
     "job.cancelled" -> "La máquina ha detenido un trabajo."
     "job.paused" -> "Un trabajo está en pausa."
+    "node.certificate_changed" -> "El certificado de un nodo ha cambiado: revisa EH3D-STUDIO."
     else -> "El servidor tiene un aviso."
 }

@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The phone is told when the certificate of a drilling node changes (needs a server that sends it; tested against simulated answers only, not on a phone, a server or a real node):** with the notices with the app closed switched on, an administrator's phone gets one notice for each change, which says only to check EH3D-STUDIO; the list of notices of the server says the same, in the eight languages (translations not reviewed by a native speaker). The phone still accepts no certificate by itself here.
+- **The copy of the server's refusals, warnings and settings contract is up to date:** `revision_withdrawn` and `unknown_revision` of the production lots have their sentence in the eight languages.
+
 ## [0.3.5] - Node firmware, production lots and password checks from the phone (not tried on a phone)
 
 - **Lowering a switch of security asks for the password again, and the two new refusals of a node certificate (needs a server that asks on them; tested against simulated answers only, not on a phone or a real server):** on the settings page, when the server refuses a change that lowers the security because it wants the password, the app asks for it (and the two-step code) and sends the same change once more; hardening asks nothing, and a cancelled question leaves the value in force. `node_certificate_unconfirmed` and `node_certificate_changed` are in the copy of the server's refusals, with their sentence in the eight languages.
