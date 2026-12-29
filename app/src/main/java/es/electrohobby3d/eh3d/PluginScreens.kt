@@ -117,6 +117,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         if (w.plugin == "bambu") {
             BambuOrdersBlock(w, model)
             BambuCertificateBlock(w, model)
+            PrinterFilesBlock(w, model)
         }
         // where a CNC machine is, read only and only when the person asks
         if (w.plugin == "cnc") CncPositionBlock(w, model)
@@ -210,7 +211,7 @@ fun pnpKindWord(kind: String): String = if (kind == "head") tr("Cabezal") else t
  * the last error of its poll and the numbers it said last. The token is never shown (the phone never reads it). The nodes are registered and changed in EH3D-STUDIO.
  */
 @Composable
-fun PnpNodeCard(n: PnpNode) {
+fun PnpNodeCard(n: PnpNode, model: Eh3dViewModel) {
     val color = if (!n.enabled) Forge.Dim else if (n.ready) Forge.Green else Forge.Danger
     Card(accent = color) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -229,6 +230,7 @@ fun PnpNodeCard(n: PnpNode) {
             Text(tr("Baje pnp_node_poll_s en server.cfg (1 por defecto) y reinicie el servidor. Un nodo ajustado a menos de 1000 ms no se puede mantener atendido con este ajuste."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         n.facts.forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
+        HeadOutputsBlock(n, model)
     }
 }
 
