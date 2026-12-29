@@ -36,6 +36,7 @@ class ServerErrorsContractTest {
         "node_versions_off",
         "bad_schedule_time", "hand_motion_off", "schedule_off", "unknown_schedule",
         "bad_firmware_image", "bad_update_node", "firmware_not_newer", "firmware_unsigned", "firmware_wrong_node", "node_certificate_changed", "node_certificate_unconfirmed", "node_unreachable", "node_update_disabled", "node_update_off", "node_update_refused", "nothing_staged", "unknown_update_node", "update_node_exists", "bad_fabrication_file", "bad_fabrication_signature", "fabrication_file_exists", "fabrication_lot_conflict", "fabrication_off", "fabrication_other_project", "fabrication_refused", "production_by_import", "unknown_fabrication_branch", "unknown_fabrication_export",
+        "revision_withdrawn", "unknown_revision",
     )
 
     private fun load() { ServerErrors.install(table.readText(Charsets.UTF_8)) }
@@ -59,7 +60,7 @@ class ServerErrorsContractTest {
         load()
         val without = addedLater.filter { code -> ServerErrors.LANGUAGES.any { language -> ServerErrors.text(code, language) == null } }
         assertEquals(emptyList<String>(), without)
-        assertEquals(116, addedLater.size)
+        assertEquals(118, addedLater.size)
         assertEquals(addedLater.size, addedLater.toSet().size)
     }
 

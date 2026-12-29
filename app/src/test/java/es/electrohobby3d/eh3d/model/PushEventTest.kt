@@ -11,7 +11,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PushEventTest {
-    @Test fun the_three_words_of_the_server_are_read_and_nothing_else() {
+    @Test fun the_words_of_the_server_are_read_and_nothing_else() {
+        assertEquals(PushEvent.NodeCertificate, pushEvent("node_certificate"))
         assertEquals(PushEvent.Waiting, pushEvent("waiting"))
         assertEquals(PushEvent.Failed, pushEvent("failed"))
         assertEquals(PushEvent.Finished, pushEvent("finished"))

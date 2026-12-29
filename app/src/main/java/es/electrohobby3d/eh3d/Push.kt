@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // EH3D-ANDROID-CONTROL - notices that arrive with the app closed, through Firebase Cloud Messaging: off until the person switches them on, and only in a build that carries the
-// owner's own Firebase project (app/google-services.json, never in the repository). A message says which of three things happened and nothing else; the text is written here.
+// owner's own Firebase project (app/google-services.json, never in the repository). A message says which of the known things happened (a job waits, failed or ended; the certificate of a node changed) and nothing else; the text is written here.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later, with the additional permission of LICENSE-EXCEPTION.md for the Google libraries.
 package es.electrohobby3d.eh3d
 
@@ -79,6 +79,7 @@ class PushService : FirebaseMessagingService() {
             PushEvent.Waiting -> tr("Un trabajo espera al operario.")
             PushEvent.Failed -> tr("Un trabajo ha fallado.")
             PushEvent.Finished -> tr("Un trabajo ha terminado.")
+            PushEvent.NodeCertificate -> tr("El certificado de un nodo ha cambiado: revisa EH3D-STUDIO.")
         }
         Notifier.show(applicationContext, event.ordinal + 1, "EH3D", text)
     }
