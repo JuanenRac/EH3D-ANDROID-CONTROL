@@ -91,7 +91,30 @@ fun parseHeadOutputs(text: String): HeadOutputs? {
     return HeadOutputs(actuators, dispenser.opt("configured") == true, dispenser.words("phase"))
 }
 
-/** The only orders a phone sends to the outputs of a head: they switch off. There is no body here that switches anything on. */
+/**
+ * What a person may switch on at a head from the phone. The server takes it only while its switch `pnp_head_phone_outputs` is on (off by default) and after the password
+ * of the login has been typed again; see `Eh3dApi.headSwitchOn`. The check of the head opens its valves, so it counts as switching on.
+ */
+sealed class HeadOn(val route: String, val body: String?) {
+    class Actuator(val id: Int, val percent: Int) : HeadOn("actuator", JSONObject().put("actuator", id).put("percent", percent).toString())
+    object Pulse : HeadOn("dispenser", JSONObject().put("action", "pulse").toString())
+    object Prime : HeadOn("dispenser", JSONObject().put("action", "prime").toString())
+    object Check : HeadOn("selftest", null)
+}
+
+/** The answer of the check of a head: passed only when the node says so; [failed] holds the codes of what did not pass, or why it did not run. */
+data class HeadCheck(val passed: Boolean, val failed: List<String>)
+
+fun parseHeadCheck(text: String): HeadCheck? {
+    val check = runCatching { JSONObject(text).optJSONObject("selftest") }.getOrNull() ?: return null
+    val ok = check.opt("ok") as? Boolean ?: return null
+    val ran = check.opt("ran") == true
+    val failed = check.optJSONArray("checks")?.objects().orEmpty().filter { it.opt("ok") != true }.map { it.words("code") }.filter { it.isNotEmpty() }
+    val passed = ok && ran && failed.isEmpty()
+    return HeadCheck(passed, if (passed || failed.isNotEmpty()) failed else listOf(check.words("why")).filter { it.isNotEmpty() })
+}
+
+/** The orders of switching off and stopping: sent at once, with no password and no question. */
 object HeadOff {
     fun actuator(id: Int): String = JSONObject().put("actuator", id).put("percent", 0).toString()
     fun dispenser(): String = JSONObject().put("action", "stop").toString()

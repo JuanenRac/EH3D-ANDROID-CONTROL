@@ -8,7 +8,9 @@
 package es.electrohobby3d.eh3d
 
 import es.electrohobby3d.eh3d.model.HeadOff
+import es.electrohobby3d.eh3d.model.HeadOn
 import es.electrohobby3d.eh3d.model.mayWithdraw
+import es.electrohobby3d.eh3d.model.parseHeadCheck
 import es.electrohobby3d.eh3d.model.parseHeadOutputs
 import es.electrohobby3d.eh3d.model.parseMaterialTests
 import es.electrohobby3d.eh3d.model.parsePrinterFiles
@@ -58,7 +60,7 @@ class ServerRecordsTest {
         assertNull(parseMaterialTests("{}"))
     }
 
-    @Test fun `the outputs of a head are read and the phone only has bodies that switch off`() {
+    @Test fun `the outputs of a head are read and the bodies that switch off carry nothing else`() {
         val outputs = parseHeadOutputs("""{"actuators":[{"id":1,"configured":true,"mode":"pwm","percent":40,"timed_out":false}],"dispenser":{"configured":true,"phase":"pulsing"}}""")!!
         assertEquals(40, outputs.actuators[0].percent)
         assertEquals("pulsing", outputs.dispenserPhase)
@@ -67,11 +69,33 @@ class ServerRecordsTest {
         assertEquals("stop", JSONObject(HeadOff.dispenser()).getString("action"))
     }
 
-    @Test fun `no call of the app switches an output of a head on or runs its check`() {
-        val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.map { it.readText(Charsets.UTF_8) }.toList()
-        val calls = sources.flatMap { Regex("/pnp/nodes/[^\"]*/(actuator|dispenser|selftest)\"[^\\n]*").findAll(it).map { m -> m.value }.toList() }
-        assertEquals(2, calls.size)
-        assertTrue(calls.all { it.contains("HeadOff.") })
+    @Test fun `an output of a head is switched on by one call only, after the password`() {
+        val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.map { it.readText(Charsets.UTF_8).replace("\r\n", "\n") }.toList()
+        val fixed = sources.flatMap { Regex("/pnp/nodes/[^\"]*/(actuator|dispenser|selftest)\"[^\\n]*").findAll(it).map { m -> m.value }.toList() }
+        assertEquals(2, fixed.size)
+        assertTrue(fixed.all { it.contains("HeadOff.") })
+        val chosen = sources.filter { it.contains("${'$'}{order.route}") }
+        assertEquals(1, chosen.size)
+        val call = chosen[0].substringAfter("suspend fun headSwitchOn(").substringBefore("\n    }\n")
+        assertTrue(call.indexOf("/auth/motion-unlock") in 0 until call.indexOf("${'$'}{order.route}"))
+    }
+
+    @Test fun `the orders of switching on carry what the server takes`() {
+        val actuator = JSONObject(HeadOn.Actuator(2, 40).body!!)
+        assertEquals(2, actuator.getInt("actuator"))
+        assertEquals(40, actuator.getInt("percent"))
+        assertEquals("pulse", JSONObject(HeadOn.Pulse.body!!).getString("action"))
+        assertEquals("prime", JSONObject(HeadOn.Prime.body!!).getString("action"))
+        assertNull(HeadOn.Check.body)
+    }
+
+    @Test fun `a check is passed only when the node says so`() {
+        assertTrue(parseHeadCheck("""{"selftest":{"ok":true,"ran":true,"why":"","checks":[{"n":1,"ok":true,"code":"HEAD-T01"}]}}""")!!.passed)
+        val failed = parseHeadCheck("""{"selftest":{"ok":false,"ran":true,"why":"failed","checks":[{"n":1,"ok":false,"code":"HEAD-T02"}]}}""")!!
+        assertFalse(failed.passed)
+        assertEquals(listOf("HEAD-T02"), failed.failed)
+        assertEquals(listOf("busy"), parseHeadCheck("""{"selftest":{"ok":false,"ran":false,"why":"busy","checks":[]}}""")!!.failed)
+        assertNull(parseHeadCheck("{}"))
     }
 
     @Test fun `the files of a printer are read and a name is never a path`() {

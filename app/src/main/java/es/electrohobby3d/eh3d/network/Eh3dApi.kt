@@ -27,10 +27,13 @@ import es.electrohobby3d.eh3d.model.Fleet
 import es.electrohobby3d.eh3d.model.HeadStatus
 import es.electrohobby3d.eh3d.model.BoardProcess
 import es.electrohobby3d.eh3d.model.HeadOff
+import es.electrohobby3d.eh3d.model.HeadCheck
+import es.electrohobby3d.eh3d.model.HeadOn
 import es.electrohobby3d.eh3d.model.HeadOutputs
 import es.electrohobby3d.eh3d.model.MaterialTest
 import es.electrohobby3d.eh3d.model.PrinterFiles
 import es.electrohobby3d.eh3d.model.SharedProject
+import es.electrohobby3d.eh3d.model.parseHeadCheck
 import es.electrohobby3d.eh3d.model.parseHeadOutputs
 import es.electrohobby3d.eh3d.model.parseMaterialTests
 import es.electrohobby3d.eh3d.model.parsePrinterFiles
@@ -304,6 +307,9 @@ open class Eh3dApi(
     /** The server may take its own time limit to talk to the printer before it answers. */
     private val PRINTER_FILES_WAIT_S = 120
 
+    /** The server waits up to 90 s for the check of a head. */
+    private val HEAD_CHECK_WAIT_S = 120
+
     /** Longer than the server takes to ask a node and send it an image (120 s for the upload alone). */
     private val NODE_SEND_WAIT_S = 150
 
@@ -473,10 +479,21 @@ open class Eh3dApi(
     /** The actuators and the dispenser of a head node, read now. */
     suspend fun headOutputs(node: String): HeadOutputs = parseHeadOutputs(call("/pnp/nodes/${segment(node)}/outputs")) ?: throw ApiException(200, "bad_json", "the answer is not the outputs of a head")
 
-    /** Switches one actuator of a head off. The phone has no call that switches one on. */
+    /**
+     * Switches something of a head on, or runs its check: the password typed now opens the order (`POST /auth/motion-unlock`), which is then sent once and never
+     * repeated. Returns the result of the check, or null for the other orders. There is no other call of the app that switches an output on.
+     */
+    suspend fun headSwitchOn(node: String, password: String, order: HeadOn): HeadCheck? {
+        call("/auth/motion-unlock", "POST", JSONObject().put("password", password).toString())
+        val check = order === HeadOn.Check
+        val text = once("/pnp/nodes/${segment(node)}/${order.route}", "POST", order.body, if (check) maxOf(settings.timeoutS, HEAD_CHECK_WAIT_S) else settings.timeoutS)
+        return if (check) parseHeadCheck(text) ?: throw ApiException(200, "bad_json", "the answer is not the check of a head") else null
+    }
+
+    /** Switches one actuator of a head off. */
     suspend fun headActuatorOff(node: String, actuator: Int) { call("/pnp/nodes/${segment(node)}/actuator", "POST", HeadOff.actuator(actuator)) }
 
-    /** Stops the paste dispenser of a head. The phone has no call that pulses or primes it. */
+    /** Stops the paste dispenser of a head. */
     suspend fun headDispenserStop(node: String) { call("/pnp/nodes/${segment(node)}/dispenser", "POST", HeadOff.dispenser()) }
 
     /** The `.3mf` files of a Bambu Lab printer (`GET .../bambu/files`). */

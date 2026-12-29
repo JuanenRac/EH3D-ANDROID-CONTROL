@@ -43,6 +43,8 @@ import es.electrohobby3d.eh3d.model.saveSetting
 import es.electrohobby3d.eh3d.model.OrderGate
 import es.electrohobby3d.eh3d.model.PnpNode
 import es.electrohobby3d.eh3d.model.BoardProcess
+import es.electrohobby3d.eh3d.model.HeadCheck
+import es.electrohobby3d.eh3d.model.HeadOn
 import es.electrohobby3d.eh3d.model.HeadOutputs
 import es.electrohobby3d.eh3d.model.MaterialTest
 import es.electrohobby3d.eh3d.model.PrinterFile
@@ -140,7 +142,7 @@ data class RevisionsUi(val projects: List<SharedProject>? = null, val open: Shar
 data class RecordsUi(val processes: List<BoardProcess>? = null, val tests: List<MaterialTest>? = null, val loading: Boolean = false, val error: String? = null)
 
 /** The outputs of one head node as last read; the buttons that switch off do not depend on it. */
-data class HeadUi(val outputs: HeadOutputs? = null, val loading: Boolean = false, val error: String? = null)
+data class HeadUi(val outputs: HeadOutputs? = null, val loading: Boolean = false, val error: String? = null, val check: HeadCheck? = null)
 
 /** The files of one printer as last listed. */
 data class PrinterFilesUi(val files: PrinterFiles? = null, val loading: Boolean = false, val error: String? = null)
@@ -992,13 +994,25 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             var problem: String? = null
             var read: HeadOutputs? = null
-            try { order?.invoke() } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else { problem = errorText(error); message = problem } }
+            try { order?.invoke() } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else {
+                    problem = if (error.code == "phone_start_refused") tr("El servidor no deja encender salidas del cabezal desde el teléfono (ajuste «pnp_head_phone_outputs», apagado de serie).") else errorText(error)
+                    message = problem
+                }
+            }
             try { read = api.headOutputs(node) } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else if (problem == null) problem = errorText(error) }
-            headNote(node) { HeadUi(read, false, problem) }
+            headNote(node) { it.copy(outputs = read, loading = false, error = problem) }
         }
     }
 
     fun headRead(node: String) = headStep(node, null)
+
+    /** Sent once, after the person confirmed and typed the password, which is not kept. The server decides whether a phone may. */
+    fun headSwitchOn(node: String, password: String, order: HeadOn) {
+        if (!canOrder || password.isEmpty() || headOutputs[node]?.loading == true) return
+        headNote(node) { it.copy(check = null) }
+        headStep(node) { api.headSwitchOn(node, password, order)?.let { result -> headNote(node) { it.copy(check = result) } } }
+    }
 
     /** Switching off and stopping are sent at once, with no question: a stop is never asked. */
     fun headActuatorOff(node: String, actuator: Int) = headStep(node) { api.headActuatorOff(node, actuator) }

@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// EH3D-ANDROID-CONTROL - the pages of the revisions of the projects and of the records of the server, and the blocks of the outputs of a head node (switching off only) and of the files of a Bambu Lab printer.
+// EH3D-ANDROID-CONTROL - the pages of the revisions of the projects and of the records of the server, and the blocks of the outputs of a head node and of the files of a Bambu Lab printer.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,8 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.HEAD_ACTUATORS
+import es.electrohobby3d.eh3d.model.HeadOn
 import es.electrohobby3d.eh3d.model.MaterialTest
 import es.electrohobby3d.eh3d.model.PnpNode
 import es.electrohobby3d.eh3d.model.PrinterFile
@@ -139,7 +145,8 @@ private fun MaterialTestCard(t: MaterialTest) {
 }
 
 /**
- * The dispenser and the actuators of a head node. The phone only stops and switches off: the buttons are there even when the state cannot be read, and no button switches anything on.
+ * The dispenser, the actuators and the check of a head node. Stopping and switching off are sent at once, and their buttons are there even when the state cannot be read.
+ * Switching on and the check are asked first, with the password typed again and the lock of the phone; the server takes them only while it allows phones to.
  */
 @Composable
 fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
@@ -149,7 +156,10 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
         OutlinedButton({ model.headRead(n.id) }) { Text(tr("Dosificador y actuadores")) }
         return
     }
-    Text(tr("Este teléfono solo apaga y para: para encender, use EH3D-STUDIO o un panel."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+    val context = LocalContext.current
+    var asked by remember(n.id) { mutableStateOf<HeadAsk?>(null) }
+    val mayOrder = model.canOrder && !state.loading
+    Text(tr("Encender pide su contraseña cada vez y que el servidor lo permita; parar y apagar se envían al instante."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
     state.error?.let { Text(it, color = Forge.Orange, style = MaterialTheme.typography.bodySmall) }
     state.outputs?.let { outputs ->
         Text(trf("Dosificador: %s", if (outputs.dispenserConfigured) outputs.dispenserPhase else tr("sin configurar")), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
@@ -159,7 +169,69 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         (1..HEAD_ACTUATORS).forEach { number -> OutlinedButton({ model.headActuatorOff(n.id, number) }) { Text(trf("Apagar %d", number)) } }
     }
+    state.outputs?.let { outputs ->
+        outputs.actuators.filter { it.configured }.forEach {
+            OutlinedButton({ asked = HeadAsk.Actuator(it.id) }, enabled = mayOrder) { Text(trf("Encender %d", it.id)) }
+        }
+        if (outputs.dispenserConfigured) {
+            OutlinedButton({ asked = HeadAsk.Pulse }, enabled = mayOrder) { Text(tr("Dosificar un pulso")) }
+            OutlinedButton({ asked = HeadAsk.Prime }, enabled = mayOrder) { Text(tr("Cebar el dosificador")) }
+        }
+    }
+    OutlinedButton({ asked = HeadAsk.Check }, enabled = mayOrder) { Text(tr("Comprobar el cabezal")) }
+    state.check?.let { check ->
+        if (check.passed) Text(tr("Comprobación del cabezal superada."), color = Forge.Green, style = MaterialTheme.typography.bodySmall)
+        else Text(trf("Comprobación del cabezal no superada: %s", check.failed.joinToString(", ")), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+    }
     OutlinedButton({ model.headRead(n.id) }, enabled = !state.loading) { Text(tr("Leer otra vez")) }
+
+    val ask = asked
+    if (ask != null) {
+        // typed again for this one order; forgotten with the question
+        var password by remember(ask) { mutableStateOf("") }
+        var percent by remember(ask) { mutableStateOf("") }
+        val question = when (ask) {
+            is HeadAsk.Actuator -> trf("¿Encender el actuador %d del cabezal? Compruebe que nadie tiene las manos en la máquina y que la ve.", ask.id)
+            HeadAsk.Pulse -> tr("¿Dosificar un pulso de pasta? Compruebe que nadie tiene las manos en la máquina y que la ve.")
+            HeadAsk.Prime -> tr("¿Cebar el dosificador? Saldrá pasta. Compruebe que nadie tiene las manos en la máquina y que la ve.")
+            HeadAsk.Check -> tr("¿Comprobar el cabezal? La comprobación abre las válvulas. Compruebe que nadie tiene las manos en la máquina y que la ve.")
+        }
+        AskAgain(
+            n.id, question, tr("CONFIRMAR"), tr("Cancelar"), true,
+            onConfirm = {
+                val order = when (ask) {
+                    is HeadAsk.Actuator -> percent.trim().toIntOrNull()?.takeIf { it in 1..100 }?.let { HeadOn.Actuator(ask.id, it) }
+                    HeadAsk.Pulse -> HeadOn.Pulse
+                    HeadAsk.Prime -> HeadOn.Prime
+                    HeadAsk.Check -> HeadOn.Check
+                }
+                val typed = password
+                if (order != null && typed.isNotEmpty()) {
+                    asked = null
+                    context.withPhoneLock(model) { model.headSwitchOn(n.id, typed, order) }
+                }
+            },
+            onDismiss = { asked = null },
+            fields = {
+                if (ask is HeadAsk.Actuator) OutlinedTextField(
+                    percent, { percent = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Potencia (1 a 100 %)")) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                OutlinedTextField(
+                    password, { password = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Contraseña")) },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+            },
+        )
+    }
+}
+
+/** The order of switching on that waits for the yes of the person. */
+private sealed interface HeadAsk {
+    data class Actuator(val id: Int) : HeadAsk
+    data object Pulse : HeadAsk
+    data object Prime : HeadAsk
+    data object Check : HeadAsk
 }
 
 /** The `.3mf` files of a Bambu Lab printer read over the network: list and save a copy on the phone. Nothing is uploaded, deleted or printed. */
