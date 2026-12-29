@@ -68,6 +68,14 @@ fun MorePage(model: Eh3dViewModel) {
                 Text(tr("Resultados de lote"), Modifier.weight(1f), color = Forge.Text)
                 Text("›", color = Forge.Amber)
             }
+            Row(Modifier.fillMaxWidth().clickable { model.open(Page.Revisions) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Revisiones de proyectos"), Modifier.weight(1f), color = Forge.Text)
+                Text("›", color = Forge.Amber)
+            }
+            Row(Modifier.fillMaxWidth().clickable { model.open(Page.ServerRecords) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Procesos y pruebas de material"), Modifier.weight(1f), color = Forge.Text)
+                Text("›", color = Forge.Amber)
+            }
         }
         TwoStepCard(model)
         if (model.sessionList.isNotEmpty()) Card {

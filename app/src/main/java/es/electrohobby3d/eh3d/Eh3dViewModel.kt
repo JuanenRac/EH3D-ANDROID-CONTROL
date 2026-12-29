@@ -42,6 +42,16 @@ import es.electrohobby3d.eh3d.model.Identity
 import es.electrohobby3d.eh3d.model.saveSetting
 import es.electrohobby3d.eh3d.model.OrderGate
 import es.electrohobby3d.eh3d.model.PnpNode
+import es.electrohobby3d.eh3d.model.BoardProcess
+import es.electrohobby3d.eh3d.model.HeadCheck
+import es.electrohobby3d.eh3d.model.HeadOn
+import es.electrohobby3d.eh3d.model.HeadOutputs
+import es.electrohobby3d.eh3d.model.MaterialTest
+import es.electrohobby3d.eh3d.model.PrinterFile
+import es.electrohobby3d.eh3d.model.PrinterFiles
+import es.electrohobby3d.eh3d.model.SharedProject
+import es.electrohobby3d.eh3d.model.PRINTER_FILE_FALLBACK_MAX
+import es.electrohobby3d.eh3d.model.mayWithdraw
 import es.electrohobby3d.eh3d.model.LotResults
 import es.electrohobby3d.eh3d.model.readCapped
 import es.electrohobby3d.eh3d.model.MAX_FIRMWARE_BYTES
@@ -125,6 +135,18 @@ data class LotBrowse(
     val results: LotResults? = null, val loading: Boolean = false, val error: String? = null,
 )
 
+/** What the page of the revisions has read: the list of projects and the one that is open. */
+data class RevisionsUi(val projects: List<SharedProject>? = null, val open: SharedProject? = null, val showWithdrawn: Boolean = false, val loading: Boolean = false, val error: String? = null)
+
+/** What the page of the records has read; a list is null while it has not been read or when the server does not give it. */
+data class RecordsUi(val processes: List<BoardProcess>? = null, val tests: List<MaterialTest>? = null, val loading: Boolean = false, val error: String? = null)
+
+/** The outputs of one head node as last read; the buttons that switch off do not depend on it. */
+data class HeadUi(val outputs: HeadOutputs? = null, val loading: Boolean = false, val error: String? = null, val check: HeadCheck? = null)
+
+/** The files of one printer as last listed. */
+data class PrinterFilesUi(val files: PrinterFiles? = null, val loading: Boolean = false, val error: String? = null)
+
 /** The pages of the app; the back button walks back through the ones that were opened. */
 sealed interface Page {
     data object Home : Page
@@ -142,6 +164,10 @@ sealed interface Page {
     data object ServerSettings : Page
     /** The results of the production lots, read only. */
     data object LotResultsPage : Page
+    /** The revisions of the projects: withdraw and restore. */
+    data object Revisions : Page
+    /** The processes of the pick-and-place boards and the laser material tests, read only. */
+    data object ServerRecords : Page
     data class Machine(val id: String) : Page
     data class JobPage(val id: String) : Page
     /** The page that prepares a job on a machine: what to do, the file, its tools and where to start. */
@@ -216,6 +242,11 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var workMachines by mutableStateOf(emptyList<WorkMachine>()); private set
     /** The feeder and head nodes of the pick-and-place machines, read only; empty while the server has none or has the nodes switched off. */
     var pnpNodes by mutableStateOf(emptyList<PnpNode>()); private set
+    var revisions by mutableStateOf(RevisionsUi()); private set
+    var records by mutableStateOf(RecordsUi()); private set
+    var headOutputs by mutableStateOf(emptyMap<String, HeadUi>()); private set
+    var printerFiles by mutableStateOf(emptyMap<String, PrinterFilesUi>()); private set
+    private var revisionsAsk = 0
     /** The firmware versions of the nodes, read only; empty while the server does not read them or does not have the route. */
     var nodeVersions by mutableStateOf(emptyList<NodeVersion>()); private set
     /** The 3D printers the server watches, read only; hidden while the server has the list switched off or does not have it. */
@@ -439,7 +470,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         twoStep = TwoStepUi()
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); forgetNodeUpdates(); forgetLots(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
+        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); forgetNodeUpdates(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -907,6 +938,120 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         lotStep(lots.copy(file = file, results = null)) { it.copy(results = api.lotResults(it.app, project.id, file)) }
     }
 
+    private fun forgetRecords() { revisionsAsk++; revisions = RevisionsUi(); records = RecordsUi(); headOutputs = emptyMap(); printerFiles = emptyMap() }
+
+    /** One step of the page of the revisions. An answer that arrives after another step was asked for is dropped. */
+    private fun revisionStep(next: RevisionsUi, work: suspend (RevisionsUi) -> RevisionsUi) {
+        val ask = ++revisionsAsk
+        revisions = next.copy(loading = true, error = null)
+        viewModelScope.launch {
+            try {
+                val done = work(next)
+                if (ask == revisionsAsk && login != null) revisions = done.copy(loading = false, error = null)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else if (ask == revisionsAsk && login != null) revisions = next.copy(loading = false, error = errorText(error))
+            }
+        }
+    }
+
+    fun revisionsList() = revisionStep(RevisionsUi(showWithdrawn = revisions.showWithdrawn)) { it.copy(projects = api.sharedProjects()) }
+
+    fun revisionsOpen(id: String) = revisionStep(revisions.copy(open = null)) { it.copy(open = api.sharedProject(id, it.showWithdrawn)) }
+
+    fun revisionsShowWithdrawn(show: Boolean) {
+        val open = revisions.open ?: return
+        revisionStep(revisions.copy(showWithdrawn = show)) { it.copy(open = api.sharedProject(open.id, show)) }
+    }
+
+    /** Sent once, after the person said yes; the project is read again to show what the server holds now. */
+    fun revisionChange(number: Long, withdraw: Boolean) {
+        val open = revisions.open ?: return
+        if (revisions.loading || !mayWithdraw(open, login?.name.orEmpty(), canOperate, canAdmin)) return
+        revisionStep(revisions) {
+            api.setRevisionWithdrawn(open.id, number, withdraw)
+            it.copy(open = api.sharedProject(open.id, it.showWithdrawn))
+        }
+    }
+
+    fun recordsLoad() {
+        records = records.copy(loading = true, error = null)
+        viewModelScope.launch {
+            var problem: String? = null
+            suspend fun <T> read(work: suspend () -> T): T? = try { work() } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else problem = errorText(error)
+                null
+            }
+            val processes = read { api.boardProcesses() }
+            val tests = read { api.materialTests() }
+            if (login != null) records = RecordsUi(processes, tests, false, problem)
+        }
+    }
+
+    private fun headNote(node: String, change: (HeadUi) -> HeadUi) { if (login != null) headOutputs = headOutputs + (node to change(headOutputs[node] ?: HeadUi())) }
+
+    private fun headStep(node: String, order: (suspend () -> Unit)?) {
+        headNote(node) { it.copy(loading = true, error = null) }
+        viewModelScope.launch {
+            var problem: String? = null
+            var read: HeadOutputs? = null
+            try { order?.invoke() } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else {
+                    problem = if (error.code == "phone_start_refused") tr("El servidor no deja encender salidas del cabezal desde el teléfono (ajuste «pnp_head_phone_outputs», apagado de serie).") else errorText(error)
+                    message = problem
+                }
+            }
+            try { read = api.headOutputs(node) } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else if (problem == null) problem = errorText(error) }
+            headNote(node) { it.copy(outputs = read, loading = false, error = problem) }
+        }
+    }
+
+    fun headRead(node: String) = headStep(node, null)
+
+    /** Sent once, after the person confirmed and typed the password, which is not kept. The server decides whether a phone may. */
+    fun headSwitchOn(node: String, password: String, order: HeadOn) {
+        if (!canOrder || password.isEmpty() || headOutputs[node]?.loading == true) return
+        headNote(node) { it.copy(check = null) }
+        headStep(node) { api.headSwitchOn(node, password, order)?.let { result -> headNote(node) { it.copy(check = result) } } }
+    }
+
+    /** Switching off and stopping are sent at once, with no question: a stop is never asked. */
+    fun headActuatorOff(node: String, actuator: Int) = headStep(node) { api.headActuatorOff(node, actuator) }
+
+    fun headDispenserStop(node: String) = headStep(node) { api.headDispenserStop(node) }
+
+    private fun filesNote(machine: String, value: PrinterFilesUi) { if (login != null) printerFiles = printerFiles + (machine to value) }
+
+    fun printerFilesList(machine: String) {
+        filesNote(machine, PrinterFilesUi(loading = true))
+        viewModelScope.launch {
+            try { filesNote(machine, PrinterFilesUi(files = api.printerFiles(machine))) }
+            catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else filesNote(machine, PrinterFilesUi(error = errorText(error))) }
+        }
+    }
+
+    /** Saves one file of the printer where the person chose; a download that fails leaves no half file behind. */
+    fun printerFileSave(machine: String, file: PrinterFile, uri: android.net.Uri) {
+        val shown = printerFiles[machine]?.files ?: return
+        val resolver = getApplication<Application>().contentResolver
+        val max = if (shown.maxBytes > 0) shown.maxBytes else PRINTER_FILE_FALLBACK_MAX
+        viewModelScope.launch {
+            var saved = false
+            var problem: String? = null
+            try {
+                val out = withContext(Dispatchers.IO) { runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull() }
+                if (out != null) out.use { api.downloadPrinterFile(machine, file.name, max, it) }
+                saved = out != null
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else problem = errorText(error)
+            } catch (error: java.io.IOException) {
+                problem = null
+            } finally {
+                if (!saved) withContext(NonCancellable + Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) } }
+            }
+            message = if (saved) tr("Archivo guardado.") else problem ?: tr("No se pudo guardar el archivo.")
+        }
+    }
+
     /**
      * Reads the settings of the server: the full contract for an administrator; for any other login (or an administrator whose token cannot read the contract) the values in force of the light view
      * with the labels of the copy of the app, read-only, asking again with the ETag of the last answer; when neither can be read, the copy alone with the reason.
@@ -1121,7 +1266,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); forgetNodeUpdates(); forgetLots(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); forgetNodeUpdates(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {

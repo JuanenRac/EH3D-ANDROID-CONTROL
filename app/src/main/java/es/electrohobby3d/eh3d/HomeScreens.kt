@@ -91,6 +91,8 @@ fun AppFrame(model: Eh3dViewModel) {
                 Page.Attachments -> AttachmentsPage(model)
                 Page.ServerSettings -> ServerSettingsPage(model)
                 Page.LotResultsPage -> LotResultsScreen(model)
+                Page.Revisions -> RevisionsScreen(model)
+                Page.ServerRecords -> ServerRecordsScreen(model)
                 is Page.Machine -> MachinePage(model, page.id)
                 is Page.JobPage -> JobPage(model, page.id)
                 is Page.Prepare -> PreparePage(model, page.machine)
@@ -101,7 +103,7 @@ fun AppFrame(model: Eh3dViewModel) {
             val colors = NavigationBarItemDefaults.colors(selectedIconColor = Forge.Amber, selectedTextColor = Forge.Amber, indicatorColor = Forge.PanelRaised, unselectedIconColor = Forge.Dim, unselectedTextColor = Forge.Dim)
             NavigationBarItem(page == Page.Home || page is Page.Machine || page is Page.Prepare || page is Page.LaserObjects, { model.tab(Page.Home) }, { Icon(Icons.Filled.Home, null) }, label = { Text(tr("Máquinas")) }, colors = colors)
             NavigationBarItem(page == Page.Jobs || page is Page.JobPage, { model.tab(Page.Jobs) }, { Icon(Icons.Filled.Work, null) }, label = { Text(tr("Trabajos")) }, colors = colors)
-            NavigationBarItem(page == Page.More || page == Page.Help || page == Page.About || page == Page.Languages || page == Page.Themes || page == Page.Notices || page == Page.ServerSettings || page == Page.LotResultsPage || page == Page.Attachments, { model.tab(Page.More) }, { Icon(Icons.Filled.MoreHoriz, null) }, label = { Text(tr("Más")) }, colors = colors)
+            NavigationBarItem(page == Page.More || page == Page.Help || page == Page.About || page == Page.Languages || page == Page.Themes || page == Page.Notices || page == Page.ServerSettings || page == Page.LotResultsPage || page == Page.Revisions || page == Page.ServerRecords || page == Page.Attachments, { model.tab(Page.More) }, { Icon(Icons.Filled.MoreHoriz, null) }, label = { Text(tr("Más")) }, colors = colors)
         }
     }
     model.message?.let { text ->
@@ -159,7 +161,7 @@ fun HomePage(model: Eh3dViewModel) {
         }
         if (model.pnpNodes.isNotEmpty()) {
             item { Title(tr("Nodos de las máquinas pick-and-place")) }
-            items(model.pnpNodes, key = { "pnp-" + it.id }) { n -> PnpNodeCard(n) }
+            items(model.pnpNodes, key = { "pnp-" + it.id }) { n -> PnpNodeCard(n, model) }
             item { Text(tr("Se registran y se cambian en EH3D-STUDIO."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
         }
         if (model.nodeVersions.isNotEmpty()) {

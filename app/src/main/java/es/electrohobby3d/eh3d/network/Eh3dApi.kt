@@ -25,6 +25,21 @@ import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.ConnectionSettings
 import es.electrohobby3d.eh3d.model.Fleet
 import es.electrohobby3d.eh3d.model.HeadStatus
+import es.electrohobby3d.eh3d.model.BoardProcess
+import es.electrohobby3d.eh3d.model.HeadOff
+import es.electrohobby3d.eh3d.model.HeadCheck
+import es.electrohobby3d.eh3d.model.HeadOn
+import es.electrohobby3d.eh3d.model.HeadOutputs
+import es.electrohobby3d.eh3d.model.MaterialTest
+import es.electrohobby3d.eh3d.model.PrinterFiles
+import es.electrohobby3d.eh3d.model.SharedProject
+import es.electrohobby3d.eh3d.model.parseHeadCheck
+import es.electrohobby3d.eh3d.model.parseHeadOutputs
+import es.electrohobby3d.eh3d.model.parseMaterialTests
+import es.electrohobby3d.eh3d.model.parsePrinterFiles
+import es.electrohobby3d.eh3d.model.parseProcesses
+import es.electrohobby3d.eh3d.model.parseSharedProject
+import es.electrohobby3d.eh3d.model.parseSharedProjects
 import es.electrohobby3d.eh3d.model.LIGHT_MAX_BYTES
 import es.electrohobby3d.eh3d.model.LIGHT_PATH
 import es.electrohobby3d.eh3d.model.LightReply
@@ -289,6 +304,12 @@ open class Eh3dApi(
     /** Longer than the server can wait for a machine (its setting goes up to 60 s, plus 12 s). */
     private val STOP_ALL_WAIT_S = 75
 
+    /** The server may take its own time limit to talk to the printer before it answers. */
+    private val PRINTER_FILES_WAIT_S = 120
+
+    /** The server waits up to 90 s for the check of a head. */
+    private val HEAD_CHECK_WAIT_S = 120
+
     /** Longer than the server takes to ask a node and send it an image (120 s for the upload alone). */
     private val NODE_SEND_WAIT_S = 150
 
@@ -435,6 +456,81 @@ open class Eh3dApi(
         renewIfDue(path)
         val answer = once(path, "POST", sendBody(sha256, identity), maxOf(settings.timeoutS, NODE_SEND_WAIT_S))
         if (!parseRestarting(answer)) throw ApiException(200, "bad_json", "the answer does not say the node is restarting")
+    }
+
+    private fun segment(value: String) = q(value).replace("+", "%20")
+
+    /** The projects the person sees (`GET /projects`), without their withdrawn revisions. */
+    suspend fun sharedProjects(): List<SharedProject> = parseSharedProjects(call("/projects?limit=200")) ?: throw ApiException(200, "bad_json", "the answer is not the list of projects")
+
+    /** One project with its revisions; the withdrawn ones only when [withdrawn] asks for them. */
+    suspend fun sharedProject(id: String, withdrawn: Boolean): SharedProject =
+        parseSharedProject(call("/projects/${segment(id)}" + (if (withdrawn) "?withdrawn=true" else ""))) ?: throw ApiException(200, "bad_json", "the answer is not a project")
+
+    /** Withdraws one revision, or brings it back (the owner of the project or an administrator). No file is deleted. */
+    suspend fun setRevisionWithdrawn(id: String, number: Long, withdraw: Boolean) { call("/projects/${segment(id)}/revisions/$number/" + (if (withdraw) "withdraw" else "restore"), "POST", "{}") }
+
+    /** The processes of the pick-and-place boards the server keeps (read only). */
+    suspend fun boardProcesses(): List<BoardProcess> = parseProcesses(call("/pnp/processes")) ?: throw ApiException(200, "bad_json", "the answer is not the list of processes")
+
+    /** The results of the material tests of a laser (read only). */
+    suspend fun materialTests(): List<MaterialTest> = parseMaterialTests(call("/laser/material-tests")) ?: throw ApiException(200, "bad_json", "the answer is not the list of tests")
+
+    /** The actuators and the dispenser of a head node, read now. */
+    suspend fun headOutputs(node: String): HeadOutputs = parseHeadOutputs(call("/pnp/nodes/${segment(node)}/outputs")) ?: throw ApiException(200, "bad_json", "the answer is not the outputs of a head")
+
+    /**
+     * Switches something of a head on, or runs its check: the password typed now opens the order (`POST /auth/motion-unlock`), which is then sent once and never
+     * repeated. Returns the result of the check, or null for the other orders. There is no other call of the app that switches an output on.
+     */
+    suspend fun headSwitchOn(node: String, password: String, order: HeadOn): HeadCheck? {
+        call("/auth/motion-unlock", "POST", JSONObject().put("password", password).toString())
+        val check = order === HeadOn.Check
+        val text = once("/pnp/nodes/${segment(node)}/${order.route}", "POST", order.body, if (check) maxOf(settings.timeoutS, HEAD_CHECK_WAIT_S) else settings.timeoutS)
+        return if (check) parseHeadCheck(text) ?: throw ApiException(200, "bad_json", "the answer is not the check of a head") else null
+    }
+
+    /** Switches one actuator of a head off. */
+    suspend fun headActuatorOff(node: String, actuator: Int) { call("/pnp/nodes/${segment(node)}/actuator", "POST", HeadOff.actuator(actuator)) }
+
+    /** Stops the paste dispenser of a head. */
+    suspend fun headDispenserStop(node: String) { call("/pnp/nodes/${segment(node)}/dispenser", "POST", HeadOff.dispenser()) }
+
+    /** The `.3mf` files of a Bambu Lab printer (`GET .../bambu/files`). */
+    suspend fun printerFiles(machine: String): PrinterFiles =
+        parsePrinterFiles(renewIfDue("/work/machines").let { once("/work/machines/${segment(machine)}/bambu/files", "GET", null, maxOf(settings.timeoutS, PRINTER_FILES_WAIT_S)) }) ?: throw ApiException(200, "bad_json", "the answer is not the list of files")
+
+    /** Writes one file of the printer into [out], never more than [max] bytes, with the same login and the same pinned key as every request. */
+    suspend fun downloadPrinterFile(machine: String, name: String, max: Long, out: java.io.OutputStream): Unit = withContext(Dispatchers.IO) {
+        val path = "/api/v1/work/machines/${segment(machine)}/bambu/files/${segment(name)}"
+        val connection = try { URL(origin.trimEnd('/') + path).openConnection() as HttpURLConnection } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
+        try {
+            configure(connection, "GET", null)
+            connection.readTimeout = PRINTER_FILES_WAIT_S * 1000
+            ServerTrust.prepare(connection, connection.url.host)
+            try { connection.connect() } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer", neverSent = true) }
+            val status = try { connection.responseCode } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
+            if (status !in 200..299) {
+                val (code, detail) = describeError(status, readAnswer(connection.errorStream, status))
+                if (status == 401 && token.isNotEmpty()) forgetToken()
+                throw ApiException(status, code, detail.ifBlank { code })
+            }
+            try {
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(8192)
+                    var written = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        written += n
+                        if (written > max) throw ApiException(status, "download_too_big", "the file is longer than the server said")
+                        out.write(buffer, 0, n)
+                    }
+                    val declared = connection.getHeaderField("Content-Length")?.toLongOrNull()
+                    if (declared != null && written != declared) throw ApiException(0, "unreachable", "the file did not arrive whole")
+                }
+            } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
+        } finally { connection.disconnect() }
     }
 
     /** The projects one application keeps in the store of the server (read only). */
