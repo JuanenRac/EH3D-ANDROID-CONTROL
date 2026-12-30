@@ -116,6 +116,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
             Text(tr("Solo un administrador puede soltar el enclavamiento de una máquina."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         if (w.plugin == "bambu") {
+            BambuStateBlock(w, model)
             BambuOrdersBlock(w, model)
             BambuCertificateBlock(w, model)
             PrinterFilesBlock(w, model)

@@ -35,6 +35,10 @@ import es.electrohobby3d.eh3d.model.HeadOutputs
 import es.electrohobby3d.eh3d.model.MaterialTest
 import es.electrohobby3d.eh3d.model.PrinterFiles
 import es.electrohobby3d.eh3d.model.SharedProject
+import es.electrohobby3d.eh3d.model.BambuReading
+import es.electrohobby3d.eh3d.model.ScheduleList
+import es.electrohobby3d.eh3d.model.parseBambuReading
+import es.electrohobby3d.eh3d.model.parseSchedules
 import es.electrohobby3d.eh3d.model.parseHeadCheck
 import es.electrohobby3d.eh3d.model.parseHeadOutputs
 import es.electrohobby3d.eh3d.model.parseMaterialTests
@@ -461,6 +465,16 @@ open class Eh3dApi(
     }
 
     private fun segment(value: String) = q(value).replace("+", "%20")
+
+    /** The jobs scheduled for a time of day that the person sees (`GET /work/schedules`). */
+    suspend fun schedules(): ScheduleList = parseSchedules(call("/work/schedules")) ?: throw ApiException(200, "bad_json", "the answer is not the list of scheduled jobs")
+
+    /** Takes one scheduled job away (`DELETE /work/schedules/{id}`); a job it already queued stays. */
+    suspend fun removeSchedule(id: String) { call("/work/schedules/${segment(id)}", "DELETE") }
+
+    /** What a `bambu` machine says of its printer (`GET .../state`), read only. */
+    suspend fun bambuState(machine: String): BambuReading =
+        parseBambuReading(call("/work/machines/${segment(machine)}/state")) ?: throw ApiException(200, "bad_json", "the answer is not the state of a printer")
 
     /** The projects the person sees (`GET /projects`), without their withdrawn revisions. */
     suspend fun sharedProjects(): List<SharedProject> = parseSharedProjects(call("/projects?limit=200")) ?: throw ApiException(200, "bad_json", "the answer is not the list of projects")
