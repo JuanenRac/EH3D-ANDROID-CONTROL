@@ -50,6 +50,10 @@ import es.electrohobby3d.eh3d.model.MaterialTest
 import es.electrohobby3d.eh3d.model.PrinterFile
 import es.electrohobby3d.eh3d.model.PrinterFiles
 import es.electrohobby3d.eh3d.model.SharedProject
+import es.electrohobby3d.eh3d.model.BAMBU_MIN_WAIT_S
+import es.electrohobby3d.eh3d.model.BambuReading
+import es.electrohobby3d.eh3d.model.ScheduleList
+import es.electrohobby3d.eh3d.model.mayRemoveSchedule
 import es.electrohobby3d.eh3d.model.PRINTER_FILE_FALLBACK_MAX
 import es.electrohobby3d.eh3d.model.mayWithdraw
 import es.electrohobby3d.eh3d.model.LotResults
@@ -151,6 +155,12 @@ data class HeadUi(val outputs: HeadOutputs? = null, val loading: Boolean = false
 /** The files of one printer as last listed. */
 data class PrinterFilesUi(val files: PrinterFiles? = null, val loading: Boolean = false, val error: String? = null)
 
+/** What the page of the scheduled jobs has read; [list] is null while it has not been read. */
+data class SchedulesUi(val list: ScheduleList? = null, val loading: Boolean = false, val error: String? = null)
+
+/** The state of one `bambu` machine as last read; [readyAtMs] is when the server may be asked again (the clock of [Eh3dViewModel]). */
+data class BambuStateUi(val reading: BambuReading? = null, val loading: Boolean = false, val error: String? = null, val readyAtMs: Long = 0L)
+
 /** The pages of the app; the back button walks back through the ones that were opened. */
 sealed interface Page {
     data object Home : Page
@@ -172,6 +182,8 @@ sealed interface Page {
     data object Revisions : Page
     /** The processes of the pick-and-place boards and the laser material tests, read only. */
     data object ServerRecords : Page
+    /** The jobs scheduled for a time of day: list and take away. */
+    data object Schedules : Page
     data class Machine(val id: String) : Page
     data class JobPage(val id: String) : Page
     /** The page that prepares a job on a machine: what to do, the file, its tools and where to start. */
@@ -251,6 +263,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var headOutputs by mutableStateOf(emptyMap<String, HeadUi>()); private set
     var printerFiles by mutableStateOf(emptyMap<String, PrinterFilesUi>()); private set
     private var revisionsAsk = 0
+    var schedules by mutableStateOf(SchedulesUi()); private set
+    var bambuStates by mutableStateOf(emptyMap<String, BambuStateUi>()); private set
     /** The firmware versions of the nodes, read only; empty while the server does not read them or does not have the route. */
     var nodeVersions by mutableStateOf(emptyList<NodeVersion>()); private set
     /** The 3D printers the server watches, read only; hidden while the server has the list switched off or does not have it. */
@@ -952,7 +966,53 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         lotStep(lots.copy(file = file, results = null)) { it.copy(results = api.lotResults(it.app, project.id, file)) }
     }
 
-    private fun forgetRecords() { revisionsAsk++; revisions = RevisionsUi(); records = RecordsUi(); headOutputs = emptyMap(); printerFiles = emptyMap() }
+    private fun forgetRecords() { revisionsAsk++; revisions = RevisionsUi(); records = RecordsUi(); headOutputs = emptyMap(); printerFiles = emptyMap(); schedules = SchedulesUi(); bambuStates = emptyMap() }
+
+    fun schedulesLoad() = scheduleStep(null)
+
+    /** Sent once, after the person said yes; the list is read again to show what the server holds now. */
+    fun scheduleRemove(id: String) {
+        val item = schedules.list?.items?.firstOrNull { it.id == id } ?: return
+        if (schedules.loading || !mayRemoveSchedule(canOperate, item)) return
+        scheduleStep(id)
+    }
+
+    private fun scheduleStep(remove: String?) {
+        schedules = schedules.copy(loading = true, error = null)
+        viewModelScope.launch {
+            var problem: String? = null
+            var list = schedules.list
+            try {
+                if (remove != null) api.removeSchedule(remove)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else problem = errorText(error)
+            }
+            try {
+                if (login != null) list = api.schedules()
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly() else { list = null; problem = problem ?: errorText(error) }
+            }
+            if (login != null) schedules = SchedulesUi(list, false, problem)
+        }
+    }
+
+    /** Reads the state of a `bambu` machine, never sooner than the server said after the last reading. */
+    fun bambuStateRead(machine: String) {
+        val last = bambuStates[machine] ?: BambuStateUi()
+        if (last.loading) return
+        if (clock() < last.readyAtMs) { message = tr("Espere unos segundos antes de volver a leer."); return }
+        bambuStates = bambuStates + (machine to last.copy(loading = true, error = null))
+        viewModelScope.launch {
+            val next = try {
+                val reading = api.bambuState(machine)
+                BambuStateUi(reading, readyAtMs = clock() + reading.waitS * 1000)
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                BambuStateUi(error = errorText(error), readyAtMs = clock() + BAMBU_MIN_WAIT_S * 1000)
+            }
+            if (login != null) bambuStates = bambuStates + (machine to next)
+        }
+    }
 
     /** One step of the page of the revisions. An answer that arrives after another step was asked for is dropped. */
     private fun revisionStep(next: RevisionsUi, work: suspend (RevisionsUi) -> RevisionsUi) {
