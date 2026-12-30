@@ -87,6 +87,10 @@ import es.electrohobby3d.eh3d.model.StopNote
 import es.electrohobby3d.eh3d.model.stopsToResend
 import es.electrohobby3d.eh3d.model.classifyFailure
 import es.electrohobby3d.eh3d.model.followStops
+import es.electrohobby3d.eh3d.model.StopAnswer
+import es.electrohobby3d.eh3d.model.StopKind
+import es.electrohobby3d.eh3d.model.noteOfStop
+import es.electrohobby3d.eh3d.model.stopLostText
 import es.electrohobby3d.eh3d.model.anyJobGoingOn
 import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.fleetStates
@@ -646,24 +650,34 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissStopLost(machine: String) { stopLost = stopLost - machine }
 
-    /** The emergency stop of a machine of a plugin: one touch, no question. A stop that did not get there is said plainly: the machine was NOT stopped. */
+    /** The machines whose last stop nothing has confirmed: their stop button stays, also while the server holds them latched. */
+    var stopUnconfirmed by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    /** What the server answered to a stop: a failure is a red line, anything else a note that says no more than the server said. */
+    private fun tellStop(machineId: String, machineName: String, answer: StopAnswer) {
+        val lost = stopLostText(machineName, answer)
+        stopNotes = stopNotes.filter { it.machineId != machineId }
+        if (lost == null) {
+            stopLost = stopLost - machineId
+            stopNotes = stopNotes + noteOfStop(machineId, machineName, clock(), answer)
+        } else {
+            stopLost = stopLost + (machineId to lost)
+            message = lost
+        }
+        // `idle` confirms nothing and takes nothing back
+        if (answer.kind == StopKind.Stopped) stopUnconfirmed = stopUnconfirmed - machineId else if (answer.kind != StopKind.Idle) stopUnconfirmed = stopUnconfirmed + machineId
+    }
+
+    /** The emergency stop of a machine of a plugin: one touch, no question. It says only what the server says of it: stopped, sent and not confirmed, or not delivered. */
     fun emergencyStopWork(machine: WorkMachine) {
         viewModelScope.launch {
             try {
-                var lost: String? = null
-                if (api.emergencyStopWork(machine) { lost = it }) {
-                    val reason = lost
-                    if (reason == null) {
-                        stopLost = stopLost - machine.id
-                        message = tr("Parada de emergencia enviada.")
-                    } else {
-                        val text = trf("PARADA NO ENTREGADA: la parada de emergencia de %s no ha llegado al controlador de la máquina. Puede seguir moviéndose o disparando: use la parada física de la máquina o córtele la corriente.", machine.name) +
-                            if (reason.isEmpty()) "" else " ($reason)"
-                        stopLost = stopLost + (machine.id to text)
-                        message = text
-                    }
-                }
+                var answer: StopAnswer? = null
+                if (api.emergencyStopWork(machine) { answer = it }) answer?.let { tellStop(machine.id, machine.name, it) }
             } catch (error: ApiException) {
+                stopNotes = stopNotes.filter { it.machineId != machine.id }
+                stopUnconfirmed = stopUnconfirmed + machine.id
                 message = if (error.unauthorized || error.status == 0 || error.status >= 500) tr("La orden de parada NO ha llegado al servidor. Use la parada física de la máquina.") else errorText(error)
                 if (error.unauthorized) signOutQuietly()
             }
@@ -1299,7 +1313,6 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun unanswered(): String = tr("El servidor no respondió: la orden puede haber llegado y la máquina puede estar moviéndose. Mire la máquina antes de repetirla.")
 
-    fun cancel(id: String) = stopping(job?.summary?.takeIf { it.id == id }?.machine) { api.cancel(id) }
     fun delete(id: String) = act { api.delete(id); if (page is Page.JobPage) back() }
 
     /** The emergency stop of one machine: the server ends whatever is active on it at once, without waiting for the line it is sending; a stop that did not get there shows its error. */
@@ -1329,7 +1342,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             stopAllFailed = false
             stopAllWaiting = true
             try {
-                stopAll = api.stopEverything()
+                val report = api.stopEverything()
+                stopAll = report
+                stopUnconfirmed = stopUnconfirmed - report.machines.filter { it.outcome == "stopped" }.map { it.id }.toSet() + report.machines.filterNot { it.fine }.map { it.id }
             } catch (error: ApiException) {
                 bench.forEach { m -> emergencyStop(m.id) }
                 others.forEach { w -> emergencyStopWork(w) }
@@ -1339,19 +1354,20 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** A stop: when the server takes it a note follows what the fleet says next; when it does not get there the person is told plainly that the machine was NOT stopped. */
-    private fun stopping(machineId: String?, work: suspend () -> Unit) {
+    /** A stop: the note says what the server answered and follows the fleet; when it does not get there the person is told plainly that the machine was NOT stopped. */
+    private fun stopping(machineId: String, work: suspend () -> StopAnswer) {
         viewModelScope.launch {
             try {
-                work()
-                if (machineId != null) stopNotes = stopNotes.filter { it.machineId != machineId } + StopNote(machineId, fleet.machine(machineId)?.name ?: machineId, clock())
+                tellStop(machineId, fleet.machine(machineId)?.name ?: machineId, work())
                 refresh()
             } catch (error: ApiException) {
                 // A stop that did not get there is said plainly in every case, also when the session is the reason.
+                stopNotes = stopNotes.filter { it.machineId != machineId }
+                stopUnconfirmed = stopUnconfirmed + machineId
                 message = if (error.unauthorized || error.status == 0 || error.status >= 500) tr("La orden de parada NO ha llegado al servidor. Use la parada física de la máquina.") else errorText(error)
                 if (error.unauthorized) {
                     // the session ended: the stop is kept for a short time and sent again after the next sign-in
-                    if (machineId != null) pendingStops = pendingStops.filter { it.machineId != machineId } + PendingStop(machineId, clock())
+                    pendingStops = pendingStops.filter { it.machineId != machineId } + PendingStop(machineId, clock())
                     signOutQuietly()
                 }
             }

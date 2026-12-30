@@ -15,6 +15,8 @@ import es.electrohobby3d.eh3d.model.TwoStep
 import es.electrohobby3d.eh3d.model.TwoStepSetup
 import es.electrohobby3d.eh3d.model.TwoStepStatus
 import es.electrohobby3d.eh3d.model.parseStopAll
+import es.electrohobby3d.eh3d.model.StopAnswer
+import es.electrohobby3d.eh3d.model.parseStopAnswer
 import es.electrohobby3d.eh3d.model.BambuCertificate
 import es.electrohobby3d.eh3d.model.HoldTicket
 import es.electrohobby3d.eh3d.model.ServerNotice
@@ -595,10 +597,10 @@ open class Eh3dApi(
      * The emergency stop of a machine of a plugin, at once and with no question: the route of its plugin when it has one (CNC and 3D printer: heaters off, motors released, machine latched; laser:
      * the job ends, a real controller gets the feed hold and the soft reset, and the machine latches), else the cancel of the job that runs on it. A server from before the laser had that route
      * (404 or 501) is asked to cancel the job instead. A machine with neither a route nor a job asks for nothing. A stop that got no answer is sent once more: the server takes a stop twice
-     * without harm, and one that never arrived is worse than one that arrives twice. When the server says that the stop did not reach the controller of the machine, [notDelivered] gets its reason.
+     * without harm, and one that never arrived is worse than one that arrives twice. [answered] gets what the server says of the stop (the cancel of a job says nothing: sent).
      * Returns false when there was nothing to send.
      */
-    suspend fun emergencyStopWork(machine: WorkMachine, notDelivered: (String) -> Unit = {}): Boolean {
+    suspend fun emergencyStopWork(machine: WorkMachine, answered: (StopAnswer) -> Unit = {}): Boolean {
         val cancel: String? = if (machine.job.isNotEmpty()) "/work/jobs/${q(machine.job)}/cancel" else null
         val own: String? = MachineSafety.stopRoute(machine.plugin)?.let { "/work/machines/${q(machine.id)}/$it" }
         val path = own ?: cancel ?: return false
@@ -608,7 +610,7 @@ open class Eh3dApi(
             if (machine.plugin != "laser" || own == null || cancel == null || (error.status != 404 && error.status != 501)) throw error
             sendStop(cancel)
         }
-        MachineSafety.stopNotDelivered(answer)?.let(notDelivered)
+        answered(parseStopAnswer(answer))
         return true
     }
 
@@ -770,5 +772,5 @@ open class Eh3dApi(
     suspend fun withTicket(url: String): String = ticketUrl(url, JSONObject(call("/tickets", "POST", "{}")).optString("ticket"))
 
     /** The stop button of a machine: whatever job is active on it is ended at once (the server reaches the machine without waiting for the line it is sending). */
-    suspend fun stopMachine(machine: String) { call("/machines/${q(machine)}/stop", "POST", "{}") }
+    suspend fun stopMachine(machine: String): StopAnswer = parseStopAnswer(call("/machines/${q(machine)}/stop", "POST", "{}"))
 }

@@ -40,8 +40,14 @@ class PhoneNeverStartsTest {
         assertTrue(source("PrepareScreens.kt").contains("model.sendPrepared(machineId)"))
     }
 
+    @Test fun noStopIsKeptFromALoginThatMayOnlyView() {
+        for (file in listOf("HomeScreens.kt", "MachineScreens.kt")) for (line in source(file).lines()) {
+            if (line.contains("askStop = true") || line.contains("askAll = true")) assertTrue(line.trim(), !line.contains("canOperate"))
+        }
+    }
+
     @Test fun stopPauseAndCancelStay() {
         val screens = source("MachineScreens.kt")
-        for (order in listOf("model.emergencyStop(id)", "model.pause(active.id)", "model.pause(s.id)", "model.cancel(id)")) assertTrue(order, screens.contains(order))
+        for (order in listOf("model.emergencyStop(id)", "model.pause(active.id)", "model.pause(s.id)", "model.emergencyStop(it)")) assertTrue(order, screens.contains(order))
     }
 }

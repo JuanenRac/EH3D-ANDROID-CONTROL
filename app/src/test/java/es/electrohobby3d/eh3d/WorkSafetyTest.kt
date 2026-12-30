@@ -12,6 +12,8 @@ import es.electrohobby3d.eh3d.model.Heater
 import es.electrohobby3d.eh3d.model.Interlock
 import es.electrohobby3d.eh3d.model.JobAuth
 import es.electrohobby3d.eh3d.model.MachineSafety
+import es.electrohobby3d.eh3d.model.parseStopAnswer
+import es.electrohobby3d.eh3d.model.stopLostText
 import es.electrohobby3d.eh3d.model.TempLimits
 import es.electrohobby3d.eh3d.model.WorkJob
 import es.electrohobby3d.eh3d.model.WorkMachine
@@ -77,10 +79,12 @@ class WorkSafetyTest {
         for (plugin in listOf("pnp", "pcb", "gerber", "cam", "vision", "cad", "demo")) assertNull(plugin, MachineSafety.stopRoute(plugin))
     }
 
-    @Test fun `a stop did not reach the controller only when the server says so`() {
-        assertEquals("connection refused", MachineSafety.stopNotDelivered("""{"controller":{"sent":false,"detail":"connection refused"}}"""))
-        assertEquals("", MachineSafety.stopNotDelivered("""{"controller":{"sent":false}}"""))
-        for (fine in listOf("""{"controller":{"sent":true}}""", """{"ok":true}""", """{"controller":null}""", "", "not json")) assertNull(fine, MachineSafety.stopNotDelivered(fine))
+    @Test fun `a printer that did not get the stop is told as not stopped`() {
+        val answer = parseStopAnswer("""{"ok":false,"stopped":false,"outcome":"not_reached","latched":true,"printer_reached":false,"detail":"timeout"}""")
+        assertTrue(answer.failed)
+        assertTrue(stopLostText("Printer", answer)!!.contains("Printer"))
+        assertTrue(stopLostText("Printer", parseStopAnswer("""{"stopped":true,"latched":true,"printer_reached":false,"why":"timeout"}"""))!!.endsWith("(timeout)"))
+        assertNull(stopLostText("Printer", parseStopAnswer("""{"outcome":"asked"}""")))
     }
 
     @Test fun `the plugins that latch have a route to release the latch`() {
@@ -90,13 +94,18 @@ class WorkSafetyTest {
         for (plugin in listOf("pnp", "pcb", "gerber", "cam", "vision", "cad")) assertNull(plugin, MachineSafety.releaseRoute(plugin))
     }
 
-    @Test fun `the emergency stop is for an operator, with a route or a job, and not for a machine that is already held`() {
+    @Test fun `any login has the stop of a plugin with a route, and only an operator the one that cancels a job`() {
         assertTrue(MachineSafety.canStop(true, machine("printer3d")))
         assertTrue(MachineSafety.canStop(true, machine("laser", job = "w-1")))
         assertTrue("a laser has a stop of its own, with a job or without one", MachineSafety.canStop(true, machine("laser")))
         assertTrue(MachineSafety.canStop(true, machine("pcb", job = "w-2")))
         assertFalse("a machine with no route and no job has nothing to cancel", MachineSafety.canStop(true, machine("pcb")))
-        assertFalse("a viewer only watches", MachineSafety.canStop(false, machine("printer3d")))
+        for (plugin in listOf("cnc", "laser", "printer3d")) assertTrue("a viewer may stop $plugin", MachineSafety.canStop(false, machine(plugin)))
+        assertFalse("a viewer may not cancel a job", MachineSafety.canStop(false, machine("pcb", job = "w-2")))
+        assertTrue(MachineSafety.stopOnlyWithAll(false, machine("pcb", job = "w-2")))
+        assertFalse(MachineSafety.stopOnlyWithAll(true, machine("pcb", job = "w-2")))
+        assertFalse(MachineSafety.stopOnlyWithAll(false, machine("laser", job = "w-1")))
+        assertTrue("a stop that nothing confirmed keeps its button", MachineSafety.canStop(false, machine("printer3d", """{"latched":true}"""), unconfirmed = true))
         assertFalse("a held machine is released, not stopped", MachineSafety.canStop(true, machine("printer3d", """{"latched":true}""")))
     }
 

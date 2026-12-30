@@ -126,12 +126,11 @@ fun MachinePage(model: Eh3dViewModel, id: String) {
             Text(machine.name, style = MaterialTheme.typography.headlineSmall, color = Forge.Text)
             Text(listOf(machine.model, machine.station, machine.connection).filter { it.isNotBlank() }.joinToString(" · "), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
-        // the stop: always at hand while the machine works; one tap asks, the second stops
-        if (active != null && JobStates.active(active.state)) item {
-            Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().height(64.dp).stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) {
+        // the stop: at hand for any login while the machine works, and while a stop of it is not confirmed; one tap asks, the second stops
+        if ((active != null && JobStates.active(active.state)) || id in model.stopUnconfirmed) item {
+            Button({ askStop = true }, modifier = Modifier.fillMaxWidth().height(64.dp).stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) {
                 Text(tr("PARADA DE EMERGENCIA"), style = MaterialTheme.typography.titleMedium)
             }
-            if (!model.canOperate) Text(tr("Su usuario solo puede ver: no puede hacer esto."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         if (active != null) {
             active.pause?.let { p ->
@@ -300,7 +299,7 @@ fun JobPage(model: Eh3dViewModel, id: String) {
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (JobStates.active(s.state)) Button({ askStop = true }, enabled = model.canOperate, modifier = Modifier.stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR")) }
+                    if (JobStates.active(s.state) || s.machine in model.stopUnconfirmed) Button({ askStop = true }, modifier = Modifier.stopTouchZone(), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR")) }
                     if (s.state == "running") OutlinedButton({ model.pause(s.id) }, enabled = model.canOperate) { Text(tr("Pausar")) }
                     if (JobStates.canGoOn(s.state)) OutlinedButton({ model.goOn(s) }, enabled = model.canOrder) { Text(tr("Seguir desde donde se detuvo")) }
                     if (!JobStates.active(s.state)) OutlinedButton({ askDelete = true }, enabled = model.canOperate) { Text(tr("Borrar")) }
@@ -319,7 +318,7 @@ fun JobPage(model: Eh3dViewModel, id: String) {
             }
         }
     }
-    if (askStop) StopDialog(trf("Se cancelará %s.", job?.summary?.name.orEmpty()), model.offline, onConfirm = { askStop = false; model.cancel(id) }, onDismiss = { askStop = false })
+    if (askStop) StopDialog(trf("Se cancelará %s.", job?.summary?.name.orEmpty()), model.offline, onConfirm = { askStop = false; job?.summary?.machine?.let { model.emergencyStop(it) } }, onDismiss = { askStop = false })
     if (askDelete) androidx.compose.material3.AlertDialog(
         onDismissRequest = { askDelete = false }, containerColor = Forge.Panel, title = { ObscuredDialogGuard(); Text(tr("Borrar el trabajo")) }, text = { Text(tr("No se puede deshacer.")) },
         confirmButton = { Button({ askDelete = false; model.delete(id) }) { Text(tr("Borrar")) } }, dismissButton = { TextButton({ askDelete = false }) { Text(tr("Cancelar")) } },
