@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.FleetMachine
 import es.electrohobby3d.eh3d.model.LinkState
 import es.electrohobby3d.eh3d.model.StopOutcome
+import es.electrohobby3d.eh3d.model.stopNoteText
 import es.electrohobby3d.eh3d.model.formatDuration
 
 /** The colour and the word of the state of a machine: it works (amber), waits for the operator (orange) or is free (green). */
@@ -72,7 +73,7 @@ fun AppFrame(model: Eh3dViewModel) {
         }
         StopAllResult(model)
         model.stopNotes.forEach { note ->
-            val color = when (note.outcome) { StopOutcome.Confirmed -> Forge.Green; StopOutcome.StillWorking -> Forge.Danger; StopOutcome.Sent -> Forge.Orange }
+            val color = when (note.outcome) { StopOutcome.Confirmed -> Forge.Green; StopOutcome.StillWorking -> Forge.Danger; StopOutcome.Sent -> Forge.Orange; StopOutcome.Idle -> Forge.Dim }
             Row(Modifier.fillMaxWidth().background(color.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stopNoteText(note), Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodySmall)
                 TextButton({ model.dismissStopNote(note.machineId) }) { Text(tr("Cerrar")) }
@@ -150,8 +151,7 @@ fun HomePage(model: Eh3dViewModel) {
             }
         }
         if (fleet.machines.isNotEmpty() || model.workMachines.isNotEmpty()) item {
-            Button({ askAll = true }, enabled = model.canOperate, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR TODAS LAS MÁQUINAS")) }
-            if (!model.canOperate) Text(tr("Su usuario solo puede ver: no puede hacer esto."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+            Button({ askAll = true }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR TODAS LAS MÁQUINAS")) }
         }
         if (fleet.machines.isEmpty()) item { Card { Text(if (model.offline) tr("Sin conexión con el servidor.") else tr("El servidor no tiene máquinas todavía. Se añaden desde EH3D-STUDIO."), color = Forge.Dim) } }
         items(fleet.machines, key = { it.id }) { m -> MachineCard(m) { model.open(Page.Machine(m.id)) } }

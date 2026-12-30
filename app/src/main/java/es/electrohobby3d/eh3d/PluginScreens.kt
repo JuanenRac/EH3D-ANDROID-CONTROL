@@ -72,7 +72,7 @@ fun switchNote(key: String): String = when (key) {
 }
 
 /**
- * A machine of a plugin of the server: its state, the badge of the simulator, its interlocks in red, what the plugin says of it, the emergency stop (an operator: one touch, no question), the release of a
+ * A machine of a plugin of the server: its state, the badge of the simulator, its interlocks in red, what the plugin says of it, the emergency stop (any login: one touch, no question), the release of a
  * latch (an administrator: asked twice) and the jobs of its queue (an operator cancels one; they are started in Studio or on the panel of the machine).
  */
 @Composable
@@ -106,7 +106,8 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         }
         if (w.heaters.isNotEmpty()) Text(trf("Temperaturas (°C): %s", w.heaters.joinToString(" · ") { MachineSafety.heaterText(it) }), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         MachineSafety.facts(w).forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
-        if (MachineSafety.canStop(model.canOperate, w)) {
+        if (MachineSafety.stopOnlyWithAll(model.canOperate, w)) Text(tr("Su usuario no puede cancelar el trabajo de esta máquina: use PARAR TODAS LAS MÁQUINAS."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+        if (MachineSafety.canStop(model.canOperate, w, w.id in model.stopUnconfirmed)) {
             Button({ model.emergencyStopWork(w) }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARADA DE EMERGENCIA")) }
         }
         if (MachineSafety.canRelease(model.canAdmin, w)) {

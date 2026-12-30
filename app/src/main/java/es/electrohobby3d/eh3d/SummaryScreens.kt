@@ -22,8 +22,6 @@ import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.JobView
 import es.electrohobby3d.eh3d.model.ServerLink
 import es.electrohobby3d.eh3d.model.LinkState
-import es.electrohobby3d.eh3d.model.StopNote
-import es.electrohobby3d.eh3d.model.StopOutcome
 import es.electrohobby3d.eh3d.model.ServerWarnings
 import es.electrohobby3d.eh3d.model.WorkWarning
 import es.electrohobby3d.eh3d.model.formatDuration
@@ -65,12 +63,6 @@ fun linkBanner(link: ServerLink, state: LinkState): String? {
     }
 }
 
-/** What became of a stop that was sent. */
-fun stopNoteText(note: StopNote): String = when (note.outcome) {
-    StopOutcome.Sent -> trf("Parada enviada a %s. Esperando que la máquina lo confirme.", note.machineName)
-    StopOutcome.Confirmed -> trf("Parada confirmada: %s ya no trabaja.", note.machineName)
-    StopOutcome.StillWorking -> trf("%s sigue trabajando. Use la parada física de la máquina.", note.machineName)
-}
 
 /** The facts of one view: what it does, how long it takes, how far the axes go and what looks wrong. */
 @Composable

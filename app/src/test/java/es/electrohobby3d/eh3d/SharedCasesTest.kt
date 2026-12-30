@@ -21,6 +21,9 @@ import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.followStops
 import es.electrohobby3d.eh3d.model.parseContract
 import es.electrohobby3d.eh3d.model.parseFleet
+import es.electrohobby3d.eh3d.model.noteOfStop
+import es.electrohobby3d.eh3d.model.parseStopAnswer
+import es.electrohobby3d.eh3d.model.StopKind
 import es.electrohobby3d.eh3d.model.parseTyped
 import es.electrohobby3d.eh3d.model.parseView
 import es.electrohobby3d.eh3d.model.parseWorkJobs
@@ -151,15 +154,24 @@ class SharedCasesTest {
         val root = JSONObject(text("stop_cases"))
         for (c in root.getJSONArray("cases").objects()) {
             val stop = c.getJSONObject("stop")
-            var notes = listOf(StopNote(stop.getString("machine"), stop.getString("name"), stop.getLong("at")))
+            val said = parseStopAnswer(c.optString("answer", "{}"))
+            var notes = listOf(noteOfStop(stop.getString("machine"), stop.getString("name"), stop.getLong("at"), said))
             for (look in c.getJSONArray("looks").objects()) {
                 val job = if (look.getString("machine") == "busy") "running" else null
                 val machines = when (look.getString("machine")) { "missing" -> emptyList(); "busy" -> listOf(machine("m1", "busy", job)); else -> listOf(machine("m1", "idle", null)) }
                 val fleet = parseFleet(JSONObject().put("machines", JSONArray(machines)).toString())
                 notes = followStops(notes, fleet, look.getLong("asked"), look.getLong("now"), root.getLong("keep_ms"), root.getLong("grace_ms"))
-                val got = when (notes.singleOrNull()?.outcome) { null -> "gone"; StopOutcome.Sent -> "sent"; StopOutcome.Confirmed -> "confirmed"; StopOutcome.StillWorking -> "still_working" }
+                val got = when (notes.singleOrNull()?.outcome) { null -> "gone"; StopOutcome.Sent -> "sent"; StopOutcome.Confirmed -> "confirmed"; StopOutcome.StillWorking -> "still_working"; StopOutcome.Idle -> "idle" }
                 assertEquals(c.getString("name") + " at " + look.getLong("now"), look.getString("expect"), got)
             }
+        }
+    }
+
+    @Test fun everyAnswerOfAStopIsReadByItsOutcome() {
+        for (c in JSONObject(text("stop_cases")).getJSONArray("answers").objects()) {
+            val got = parseStopAnswer(c.getString("answer"))
+            val kind = when (got.kind) { StopKind.Stopped -> "stopped"; StopKind.Idle -> "idle"; StopKind.Sent -> "sent"; StopKind.NoAnswer -> "no_answer"; StopKind.Refused -> "refused"; StopKind.NotReached -> "not_reached" }
+            assertEquals(c.getString("name"), listOf(c.getString("kind"), c.getString("detail"), c.getString("evidence")), listOf(kind, got.detail, got.evidence))
         }
     }
 

@@ -233,11 +233,11 @@ class MoreModelTest {
 
     private fun fleetOf(m: FleetMachine?) = Fleet(listOfNotNull(m), 0, 0, 0)
 
-    @Test fun `a stop is only sent until the fleet is looked at, and then it is confirmed or the machine still works`() {
+    @Test fun `a stop is sent until the server confirms it, and the fleet only adds that the machine still works`() {
         assertEquals(StopOutcome.Sent, stopOutcome(null, false))
         assertEquals(StopOutcome.Sent, stopOutcome(machine("busy", true), false))
-        assertEquals(StopOutcome.Confirmed, stopOutcome(null, true))
-        assertEquals(StopOutcome.Confirmed, stopOutcome(machine("idle", false), true))
+        assertEquals(StopOutcome.Sent, stopOutcome(null, true))
+        assertEquals(StopOutcome.Sent, stopOutcome(machine("idle", false), true))
         assertEquals(StopOutcome.StillWorking, stopOutcome(machine("idle", true), true))
         assertEquals(StopOutcome.StillWorking, stopOutcome(machine("busy", false), true))
         assertEquals(StopOutcome.StillWorking, stopOutcome(machine("waiting", true), true))
@@ -248,7 +248,7 @@ class MoreModelTest {
         val out = followStops(listOf(note), fleetOf(machine("idle", false)), askedMs = 4_999, nowMs = 5_500)
         assertEquals(listOf(note), out)
         val same = followStops(listOf(note), fleetOf(machine("idle", false)), askedMs = 5_000, nowMs = 5_500)
-        assertEquals(StopOutcome.Confirmed, same.single().outcome)
+        assertEquals(StopOutcome.Sent, same.single().outcome)
     }
 
     @Test fun `the machine that still works is given three seconds before it is said so`() {
@@ -263,7 +263,7 @@ class MoreModelTest {
     }
 
     @Test fun `a confirmed stop stays eight seconds from its confirmation and then goes`() {
-        val note = StopNote("m1", "Bungard", atMs = 1_000)
+        val note = StopNote("m1", "Bungard", atMs = 1_000, outcome = StopOutcome.Confirmed)
         val idle = fleetOf(machine("idle", false))
         val first = followStops(listOf(note), idle, 2_000, 10_000)
         assertEquals(10_000L, first.single().resolvedMs)
@@ -272,8 +272,8 @@ class MoreModelTest {
         assertEquals(10_000L, again.single().resolvedMs)
         assertTrue(followStops(first, idle, 18_000, 18_000).isNotEmpty())
         assertTrue(followStops(first, idle, 18_001, 18_001).isEmpty())
-        // a machine that left the fleet is a machine that is not working
-        assertEquals(StopOutcome.Confirmed, followStops(listOf(note), fleetOf(null), 2_000, 10_000).single().outcome)
+        // a machine that left the fleet confirms nothing
+        assertEquals(StopOutcome.Sent, followStops(listOf(StopNote("m1", "Bungard", atMs = 1_000)), fleetOf(null), 2_000, 10_000).single().outcome)
         assertTrue(followStops(emptyList(), idle, 0, 0).isEmpty())
     }
 

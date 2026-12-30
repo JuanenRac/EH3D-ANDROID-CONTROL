@@ -7,6 +7,8 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import es.electrohobby3d.eh3d.model.StopAnswer
+import es.electrohobby3d.eh3d.model.StopKind
 import com.sun.net.httpserver.HttpServer
 import es.electrohobby3d.eh3d.network.ApiException
 import es.electrohobby3d.eh3d.network.Eh3dApi
@@ -373,14 +375,14 @@ class ApiClientTest {
 
     @Test fun `a stop that did not reach the controller is told with the reason of the server`() {
         withServer(ok("""{"stopped_job":null,"estop_latched":true,"controller":{"sent":false,"detail":"connection refused"}}""")) { origin, _ ->
-            var lost: String? = null
-            assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser")) { lost = it } })
-            assertEquals("connection refused", lost)
+            var said: StopAnswer? = null
+            assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser")) { said = it } })
+            assertEquals(StopAnswer(StopKind.NotReached, detail = "connection refused"), said)
         }
         withServer(ok("""{"estop_latched":true,"controller":{"sent":true,"detail":""}}""")) { origin, _ ->
-            var lost: String? = null
-            assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser")) { lost = it } })
-            assertEquals(null, lost)
+            var said: StopAnswer? = null
+            assertTrue(runBlocking { Eh3dApi(origin, "t").emergencyStopWork(plugin("laser")) { said = it } })
+            assertEquals(StopAnswer(StopKind.Sent), said)
         }
     }
 

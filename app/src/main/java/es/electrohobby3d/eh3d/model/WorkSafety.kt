@@ -62,16 +62,6 @@ object MachineSafety {
     /** The route of the emergency stop of the plugin under `/work/machines/{id}/`, or null when the plugin stops by cancelling its job. */
     fun stopRoute(plugin: String): String? = STOP_ROUTES[plugin]
 
-    /**
-     * What the answer of an emergency stop says of the controller of the machine: null when it says nothing (a plugin that does not tell, an older server, an answer that is not JSON) or when the
-     * stop got there; otherwise the stop did NOT reach the controller (`controller.sent` is false) and this is the reason the server gives, which may be empty.
-     */
-    fun stopNotDelivered(answer: String): String? {
-        val controller = try { JSONObject(answer).optJSONObject("controller") } catch (_: org.json.JSONException) { null } ?: return null
-        if (controller.opt("sent") != false) return null
-        return controller.optString("detail", "").take(200)
-    }
-
     /** The route that releases the latch of the plugin under `/work/machines/{id}/`, or null when the plugin does not latch. */
     fun releaseRoute(plugin: String): String? = RELEASE_ROUTES[plugin]
 
@@ -115,10 +105,14 @@ object MachineSafety {
     fun heaterText(heater: Heater): String = String.format(Locale.ROOT, "%s %.0f/%.0f", heater.name, heater.currentC, heater.targetC)
 
     /**
-     * Whether the emergency stop is offered: to an operator, with no confirmation, when the plugin has a route for it or a job runs on the machine, unless the machine is already held by an interlock
-     * (there is nothing to stop; the latch is released by an administrator).
+     * Whether the emergency stop is offered, with no confirmation: any login may use the stop route of a plugin, as the server says; a machine whose plugin has no such route is stopped by cancelling
+     * its job, which the server only takes from an operator. A machine held by an interlock is not offered one, unless the last stop of it was not confirmed ([unconfirmed]): it may still be moving.
      */
-    fun canStop(operator: Boolean, machine: WorkMachine): Boolean = operator && machine.interlocks.isEmpty() && (stopRoute(machine.plugin) != null || machine.job.isNotEmpty())
+    fun canStop(operator: Boolean, machine: WorkMachine, unconfirmed: Boolean = false): Boolean =
+        (machine.interlocks.isEmpty() || unconfirmed) && (stopRoute(machine.plugin) != null || (operator && machine.job.isNotEmpty()))
+
+    /** Whether to send a person who may not cancel to the stop of every machine: a job runs on a machine with no stop route of its own. */
+    fun stopOnlyWithAll(operator: Boolean, machine: WorkMachine): Boolean = !operator && stopRoute(machine.plugin) == null && machine.job.isNotEmpty()
 
     /** Whether the release of a latch is offered: to an administrator only, for a machine that is held and whose plugin has a route for it. The screen asks twice. */
     fun canRelease(admin: Boolean, machine: WorkMachine): Boolean = admin && machine.interlocks.isNotEmpty() && releaseRoute(machine.plugin) != null

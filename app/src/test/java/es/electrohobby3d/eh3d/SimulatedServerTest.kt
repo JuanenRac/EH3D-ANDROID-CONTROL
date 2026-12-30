@@ -206,7 +206,7 @@ class SimulatedServerTest {
         assertTrue(laser.simulatorOnly)
         assertEquals("w-1", laser.job)
         assertTrue(MachineSafety.canStop(true, laser))
-        assertFalse(MachineSafety.canStop(false, laser))
+        assertTrue("a viewer may stop it too", MachineSafety.canStop(false, laser))
         assertTrue(runBlocking { phone.api.emergencyStopWork(laser) })
         assertEquals(listOf("POST /api/v1/work/machines/l1/emergency-stop"), server.workCalls.toList())
         val held = runBlocking { phone.api.workMachines() }.first { it.id == "l1" }
@@ -340,7 +340,7 @@ class SimulatedServerTest {
         assertEquals(2, server.logins.get())
     }
 
-    @Test fun `a stop is sent, then still working past the grace, then confirmed when the machine is free, and the note goes after a while`() = withSim { _, phone ->
+    @Test fun `a stop that nothing read back is sent, then still working past the grace, and a free machine does not confirm it`() = withSim { _, phone ->
         phone.look()
         assertEquals("busy", phone.fleet.machine("m1")!!.state)
         runBlocking { phone.api.cancel("j1") }
@@ -351,11 +351,11 @@ class SimulatedServerTest {
             notes = followStops(notes, phone.fleet, phone.now, phone.now + 50)
             seen += notes.single().outcome
         }
-        assertEquals(listOf(StopOutcome.Sent, StopOutcome.StillWorking, StopOutcome.Confirmed), seen)
+        assertEquals(listOf(StopOutcome.Sent, StopOutcome.StillWorking, StopOutcome.Sent), seen)
         assertTrue(phone.fleet.machine("m1")!!.job == null)
-        // eight seconds after the confirmation the note is gone
-        notes = followStops(notes, phone.fleet, phone.now + 8_000, phone.now + 8_100)
-        assertTrue(notes.isEmpty())
+        // it stays until the person closes it
+        notes = followStops(notes, phone.fleet, phone.now + 60_000, phone.now + 60_100)
+        assertEquals(StopOutcome.Sent, notes.single().outcome)
     }
 
     @Test fun `a machine that does not stop is told as still working until it does`() = withSim { server, phone ->
@@ -372,7 +372,7 @@ class SimulatedServerTest {
         server.jobState = null
         phone.look()
         notes = followStops(notes, phone.fleet, phone.now, phone.now + 50)
-        assertEquals(StopOutcome.Confirmed, notes.single().outcome)
+        assertEquals(StopOutcome.Sent, notes.single().outcome)
     }
 
     @Test fun `an outage makes no notice and the changes that happened meanwhile are told when the server is back`() = withSim { server, phone ->
