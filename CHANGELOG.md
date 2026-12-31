@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.7] - Local network permission on Android 17
+
+### Before updating
+
+- The permission dialog and the connection on Android 17 have not been tried on a phone or an emulator.
+
 - **The permission of the local network of Android 17 (needs trying on a phone or an emulator with Android 17; only its rules and the manifest are tested):** the app declares `ACCESS_LOCAL_NETWORK` (listed by the phone as *Nearby devices*) and asks for it before the first connection or search, saying what it is for. While it is missing and the server may be on the local network, a card says so, with a button to allow it or to open the settings of the phone, and a server that is not reached says that this is why. A server on the Internet or through a VPN is tried all the same. New phrases are in the eight languages (translations not reviewed by a native speaker).
 
 - **The parked nozzles of a head can be confirmed from the phone (needs a server that takes it from a phone; tested against simulated answers only, not on a phone, a server or a head):** while a head node says `parked` false, its card has *Nozzles parked*; it asks to look at the head, asks for the password again (and the lock of the phone) and sends the confirmation once. It takes an operator; the password is not kept.
