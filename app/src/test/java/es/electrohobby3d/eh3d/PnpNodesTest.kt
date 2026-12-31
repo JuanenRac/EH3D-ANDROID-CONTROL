@@ -117,6 +117,25 @@ class PnpNodesTest {
         }
     }
 
+    @Test fun `only a node that says parked false asks for its nozzles to be confirmed`() {
+        fun needs(status: String) = parsePnpNodes("""{"nodes":[{"id":"h","kind":"head","status":$status}]}""").single().needsParked
+        assertTrue(needs("""{"parked":false}"""))
+        assertFalse(needs("""{"parked":true}"""))
+        assertFalse(needs("""{"parked":"false"}"""))
+        assertFalse(needs("""{"safe":true}"""))
+        assertFalse(needs("null"))
+    }
+
+    @Test fun `the parked nozzles are confirmed with the password first and then once`() = withServer(200, """{"ok":true,"parked":true}""") { origin, seen ->
+        runBlocking { Eh3dApi(origin, "t_abc").confirmHeadParked("head 1", "secret-pass") }
+        assertEquals(listOf("POST /api/v1/auth/motion-unlock", "POST /api/v1/pnp/nodes/head%201/parked"), seen.map { it.method + " " + it.path })
+    }
+
+    @Test fun `a refused password sends no confirmation`() = withServer(403, """{"error":"wrong_password","detail":"no"}""") { origin, seen ->
+        assertThrows(ApiException::class.java) { runBlocking { Eh3dApi(origin, "t").confirmHeadParked("h", "bad") } }
+        assertEquals(listOf("/api/v1/auth/motion-unlock"), seen.map { it.path })
+    }
+
     @Test fun `the call asks GET pnp nodes with the token and reads the list`() = withServer(200, ANSWER) { origin, seen ->
         val nodes = runBlocking { Eh3dApi(origin, "t_abc").pnpNodes() }
         assertEquals(2, nodes.size)

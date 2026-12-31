@@ -209,7 +209,7 @@ private fun AuthBadge(auth: JobAuth) {
 fun pnpKindWord(kind: String): String = if (kind == "head") tr("Cabezal") else tr("Alimentador")
 
 /**
- * A node of a pick-and-place machine, read only: its kind, address and machine, whether the server counts it ready (green) or not (red; a node that is switched off is grey), its health as the server says it,
+ * A node of a pick-and-place machine: its kind, address and machine, whether the server counts it ready (green) or not (red; a node that is switched off is grey), its health as the server says it,
  * the last error of its poll and the numbers it said last. The token is never shown (the phone never reads it). The nodes are registered and changed in EH3D-STUDIO.
  */
 @Composable
@@ -232,6 +232,7 @@ fun PnpNodeCard(n: PnpNode, model: Eh3dViewModel) {
             Text(tr("Baje pnp_node_poll_s en server.cfg (1 por defecto) y reinicie el servidor. Un nodo ajustado a menos de 1000 ms no se puede mantener atendido con este ajuste."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
         }
         n.facts.forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
+        HeadParkedBlock(n, model)
         HeadOutputsBlock(n, model)
     }
 }

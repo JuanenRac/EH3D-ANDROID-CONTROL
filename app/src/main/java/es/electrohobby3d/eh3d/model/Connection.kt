@@ -121,6 +121,8 @@ fun parseWorkMachines(text: String): List<WorkMachine> {
 data class PnpNode(
     val id: String, val kind: String, val name: String, val address: String, val machine: String, val enabled: Boolean,
     val health: String, val ready: Boolean, val lastError: String, val simulatorOnly: Boolean, val facts: List<Pair<String, String>>, val slow: PnpSlow? = null,
+    /** True only when the node says `status.parked` false: a head that moves no nozzle until a person confirms. A status without the key is a firmware that does not ask. */
+    val needsParked: Boolean = false,
 )
 
 /** The server asks a node every [pollS] seconds and the node goes to its safe state after [linkLostMs] without being asked; [declared] is false when that time is the default of its contract. */
@@ -152,6 +154,7 @@ fun parsePnpNodes(text: String): List<PnpNode> {
         PnpNode(
             n.str("id"), n.str("kind"), n.str("name", n.str("id")), n.str("address"), n.str("machine"), n.optBoolean("enabled", true),
             n.str("health", "unknown"), n.optBoolean("ready", false), n.str("last_error"), n.str("evidence") == "simulator" || n.optBoolean("simulator_only", false), facts, slow[n.str("id")],
+            status?.opt("parked") == false,
         )
     }
 }

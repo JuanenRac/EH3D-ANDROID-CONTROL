@@ -506,6 +506,15 @@ open class Eh3dApi(
         return if (check) parseHeadCheck(text) ?: throw ApiException(200, "bad_json", "the answer is not the check of a head") else null
     }
 
+    /**
+     * Says that a person looked at the head and every nozzle is parked: the password typed now opens the order, which is then sent once and never repeated.
+     * The server does not switch anything on with it.
+     */
+    suspend fun confirmHeadParked(node: String, password: String) {
+        call("/auth/motion-unlock", "POST", JSONObject().put("password", password).toString())
+        once("/pnp/nodes/${segment(node)}/parked", "POST", JSONObject().put("confirm", true).toString())
+    }
+
     /** Switches one actuator of a head off. */
     suspend fun headActuatorOff(node: String, actuator: Int) { call("/pnp/nodes/${segment(node)}/actuator", "POST", HeadOff.actuator(actuator)) }
 
