@@ -36,7 +36,7 @@ fun NoticesPage(model: Eh3dViewModel) {
         notices.items.forEach { notice ->
             Card(accent = if (notice.read) Forge.Dim else Forge.Amber) {
                 if (!notice.read) Title(tr("Sin leer"))
-                Text(tr(noticeSentence(notice.kind)), color = if (notice.read) Forge.Dim else Forge.Text)
+                Text(tr(noticeSentence(notice.kind, notice.sent)), color = if (notice.read) Forge.Dim else Forge.Text)
                 val about = listOf(notice.name, notice.machine).filter { it.isNotBlank() }.joinToString(" · ")
                 if (about.isNotEmpty()) Text(about, color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 if (notice.at > 0) Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(notice.at * 1000)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)

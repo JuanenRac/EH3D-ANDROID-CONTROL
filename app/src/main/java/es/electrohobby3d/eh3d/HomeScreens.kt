@@ -154,6 +154,7 @@ fun HomePage(model: Eh3dViewModel) {
         if (fleet.machines.isNotEmpty() || model.workMachines.isNotEmpty()) item {
             Button({ askAll = true }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR TODAS LAS MÁQUINAS")) }
         }
+        model.restartWaiting?.let { waiting -> item { RestartWaitingCard(model, waiting) } }
         if (fleet.machines.isEmpty()) item { Card { Text(if (model.offline) tr("Sin conexión con el servidor.") else tr("El servidor no tiene máquinas todavía. Se añaden desde EH3D-STUDIO."), color = Forge.Dim) } }
         items(fleet.machines, key = { it.id }) { m -> MachineCard(m) { model.open(Page.Machine(m.id)) } }
         if (model.workMachines.isNotEmpty()) {

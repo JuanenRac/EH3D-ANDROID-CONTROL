@@ -18,7 +18,7 @@ import java.util.Locale
 enum class Interlock { Latched, EstopLatched, Alarm }
 
 /** One heater of a 3D printer as the plugin reports it: the name, the temperature now and the target, in degrees Celsius. */
-data class Heater(val name: String, val currentC: Double, val targetC: Double)
+data class Heater(val name: String, val currentC: Double, val targetC: Double, val targetKnown: Boolean = true)
 
 /** The hottest each heater of a 3D printer may be asked, in degrees Celsius; 0 is a heater that the printer does not have. */
 data class TempLimits(val hotendC: Double, val bedC: Double, val chamberC: Double)
@@ -95,8 +95,18 @@ object MachineSafety {
     fun heaters(detail: JSONObject?): List<Heater> {
         val list = detail?.optJSONArray("temperatures") ?: return emptyList()
         return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.filter { it.str("name").isNotEmpty() }
-            .map { Heater(it.str("name"), it.optDouble("current_c", 0.0), it.optDouble("target_c", 0.0)) }
+            .map { Heater(it.str("name"), it.optDouble("current_c", 0.0), it.optDouble("target_c", 0.0), it.opt("target_c") is Number) }
     }
+
+    /**
+     * The heaters a person may switch off from the card: the ones of a 3D printer with a target over 0 or not known, for an operator. A switch-off is a stop: the server takes it with the printer orders
+     * switched off and on a latched machine, so neither the latch nor the age of the data holds it back.
+     */
+    fun heatersToSwitchOff(operator: Boolean, machine: WorkMachine): List<String> =
+        if (operator && machine.plugin == "printer3d") machine.heaters.filter { !it.targetKnown || it.targetC > 0.0 }.map { it.name } else emptyList()
+
+    /** The body of the order that switches one heater off (`PUT /work/machines/{id}/temperatures`). */
+    fun heaterOffBody(heater: String): String = JSONObject().put("heater", heater).put("target_c", 0).toString()
 
     /** A temperature limit as a word of the screen: whole degrees, or `-` for a heater the printer does not have. */
     fun limitText(celsius: Double): String = if (celsius > 0.0 && !celsius.isNaN()) String.format(Locale.ROOT, "%.0f", celsius) else "-"

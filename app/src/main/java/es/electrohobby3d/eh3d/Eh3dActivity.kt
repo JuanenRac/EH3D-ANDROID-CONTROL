@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -165,6 +166,16 @@ private fun Root(model: Eh3dViewModel) {
         }
     }
     if (model.phase == Phase.SignedIn) ServerUpdateNotice(model, updates)
+    model.renewedCertificate?.let { shown ->
+        val context = LocalContext.current
+        AskAgain(
+            tr("El servidor muestra un certificado nuevo"),
+            trf("El certificado de %s ha cambiado y el sistema del teléfono confía en el nuevo. Puede ser una renovación normal. Clave nueva: %s", shown.host, shown.pin) + "\n\n" +
+                tr("Hasta que lo acepte no se envía nada a este servidor, tampoco una parada de emergencia: use la parada física de la máquina. Acéptelo solo si sabe que el certificado se ha renovado."),
+            tr("ACEPTAR EL CERTIFICADO"), tr("No aceptar"), true,
+            onConfirm = { context.withPhoneLock(model) { model.acceptRenewedCertificate(shown) } }, onDismiss = { model.declineRenewedCertificate() },
+        )
+    }
     // a phone with no screen lock: the order waits for this confirmation instead of the unlock
     model.withoutLock?.let { action ->
         AskAgain(tr("Sin bloqueo de pantalla"), tr("Este móvil no tiene bloqueo de pantalla (PIN, patrón, huella o cara): cualquiera que lo coja puede hacer esto. Se recomienda poner uno en los ajustes del móvil. ¿Continuar de todos modos?"), tr("CONFIRMAR"), tr("Cancelar"), true, onConfirm = { model.dismissWithoutLock(); action() }, onDismiss = { model.dismissWithoutLock() })

@@ -21,6 +21,9 @@ import es.electrohobby3d.eh3d.model.WorkChecks
 import es.electrohobby3d.eh3d.model.isTextProgram
 import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.BambuCertificate
+import es.electrohobby3d.eh3d.model.RestartWaiting
+import es.electrohobby3d.eh3d.network.RenewedCertificate
+import es.electrohobby3d.eh3d.network.ServerTrust
 import es.electrohobby3d.eh3d.model.CncPosition
 import es.electrohobby3d.eh3d.model.Candidate
 import es.electrohobby3d.eh3d.model.ConnectionSettings
@@ -236,6 +239,9 @@ enum class Phase { Booting, SignedOut, FirstSetup, SignedIn }
 /** The four moments the sign-in goes through, for the screen to say what it is doing. */
 enum class Busy { No, Connecting, Working }
 
+/** How often the home page asks whether a restart of the server waits. */
+private const val RESTART_EVERY_MS = 30_000L
+
 class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("eh3d-control", Context.MODE_PRIVATE)
     private val store = PreferencesStore(preferences)
@@ -373,6 +379,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     val resolveStream: suspend (String) -> String get() = { api.withTicket(it) }
 
     init {
+        ServerTrust.onRenewed = { shown -> viewModelScope.launch { if (shown != declinedCertificate) renewedCertificate = shown } }
         SessionVault.purgeLegacy(store)   // the user and the password that an earlier version kept are deleted at the first start
         start()
     }
@@ -427,6 +434,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Looks at the server before asking for a password: does it need its first administrator? */
     fun connect(host: String, port: String, then: (Boolean) -> Unit) {
+        declinedCertificate = null   // the person asks again: a certificate they turned down is shown again
         val endpoint = ServerEndpoint.fromHostAndPort(host, port)
         if (endpoint == null) { message = tr("La dirección del servidor no es válida (use una dirección de la red local o https://)."); return }
         viewModelScope.launch {
@@ -453,6 +461,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signIn(address: String, name: String, password: String, remember: Boolean, code: String = "") {
+        declinedCertificate = null
         viewModelScope.launch {
             busy = Busy.Working
             try { doSignIn(address, name, password, remember, TwoStep.clean(code)) } catch (error: ApiException) {
@@ -501,7 +510,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         twoStep = TwoStepUi()
         fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList()
-        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); forgetNodeUpdates(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
+        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); forgetNodeUpdates(); forgetRestart(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
         phase = Phase.SignedOut
     }
@@ -799,6 +808,68 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
         }
     }
+
+    /** Switches one heater off, at once: no gate holds back a switch-off. */
+    fun heaterOff(machine: WorkMachine, heater: String) {
+        if (!canOperate) return
+        viewModelScope.launch {
+            val failed = tr("La orden de apagar NO se ha podido confirmar: mire la impresora y, si sigue caliente, córtele la corriente.")
+            try {
+                api.heaterOff(machine.id, heater)
+                message = trf("Orden de apagar %s enviada. Mire la impresora.", heater)
+            } catch (error: ApiException) {
+                message = if (error.status == 0 || error.status >= 500) failed else failed + " " + errorText(error)
+                if (error.unauthorized) signOutQuietly()
+            }
+            refreshNow()
+        }
+    }
+
+    /** The restart of the server that waits for a person; only an administrator reads it. */
+    var restartWaiting by mutableStateOf<RestartWaiting?>(null)
+        private set
+    private var restartReadAt: Long? = null
+
+    /** Reads it at most every half minute; with no answer the last known stays. A login that ended (401) is for the caller. */
+    private suspend fun readRestart() {
+        if (!canAdmin) { restartWaiting = null; return }
+        val last = restartReadAt
+        if (last != null && clock() - last < RESTART_EVERY_MS) return
+        restartReadAt = clock()
+        restartWaiting = try { api.restartWaiting() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) restartWaiting else null }
+    }
+
+    private fun forgetRestart() { restartWaiting = null; restartReadAt = null }
+
+    /** Confirms the restart that was on the screen: sent once, never repeated by itself; what the server refuses is read again and shown again. */
+    fun confirmRestart(shown: RestartWaiting) {
+        if (!canAdmin || !orders.take("updates restart")) return
+        viewModelScope.launch {
+            var taken = false
+            try {
+                api.confirmRestart(shown)
+                taken = true
+                message = tr("Reinicio pedido. Compruebe en EH3D-STUDIO que se ha hecho: un trabajo en marcha lo impide.")
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                else message = if (error.status == 0 && !error.neverSent) tr("El servidor no respondió: el reinicio puede haberse pedido. Compruébelo en EH3D-STUDIO antes de repetirlo.") else errorText(error)
+            } finally { orders.done("updates restart", taken) }
+            restartReadAt = null
+            refreshNow()
+        }
+    }
+
+    /** A new certificate of the server that waits for the person to accept it, and the one they turned down. */
+    var renewedCertificate by mutableStateOf<RenewedCertificate?>(null)
+        private set
+    private var declinedCertificate: RenewedCertificate? = null
+
+    fun acceptRenewedCertificate(shown: RenewedCertificate) {
+        renewedCertificate = null
+        if (ServerTrust.acceptRenewed(shown)) { message = null; refreshNow() }
+    }
+
+    fun declineRenewedCertificate() { declinedCertificate = renewedCertificate; renewedCertificate = null }
 
     /** Makes the server forget the certificate it remembered for a Bambu printer: an administrator only, sent once, and the screen has asked twice. */
     fun bambuForgetCertificate(machine: WorkMachine) {
@@ -1319,6 +1390,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 Page.Jobs -> jobs = api.jobs()
                 Page.Notices -> notices = readNotices()
                 Page.Home -> {
+                    readRestart()
                     workMachines = try { api.workMachines() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workMachines else emptyList() }   // a server without plugins has none
                     pnpNodes = if (workMachines.any { it.plugin == "pnp" }) (try { api.pnpNodes() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) pnpNodes else emptyList() }) else emptyList()   // 501 while the nodes are off
                     nodeVersions = if (workMachines.isNotEmpty()) (try { api.nodeVersions() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) nodeVersions else emptyList() }) else emptyList()
@@ -1371,7 +1443,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); forgetNodeUpdates(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); forgetNodeUpdates(); forgetRestart(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {

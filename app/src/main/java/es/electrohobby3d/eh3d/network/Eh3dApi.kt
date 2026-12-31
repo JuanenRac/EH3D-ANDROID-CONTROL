@@ -77,6 +77,9 @@ import es.electrohobby3d.eh3d.model.Identity
 import es.electrohobby3d.eh3d.model.NodeUpdateList
 import es.electrohobby3d.eh3d.model.certificateBody
 import es.electrohobby3d.eh3d.model.parseShownCertificate
+import es.electrohobby3d.eh3d.model.RestartWaiting
+import es.electrohobby3d.eh3d.model.parseRestartWaiting
+import es.electrohobby3d.eh3d.model.restartBody
 import es.electrohobby3d.eh3d.model.imageBody
 import es.electrohobby3d.eh3d.model.parseCheckedImage
 import es.electrohobby3d.eh3d.model.parseRestarting
@@ -652,6 +655,19 @@ open class Eh3dApi(
     suspend fun bambuOrder(machine: String, order: String, body: String) {
         call("/work/machines/${q(machine)}/bambu/$order", "POST", body)
     }
+
+    /** Switches one heater of a 3D printer off (a target of 0). Like a stop, one with no answer is sent once more: twice does no harm. */
+    suspend fun heaterOff(machine: String, heater: String) {
+        val path = "/work/machines/${q(machine)}/temperatures"
+        val body = MachineSafety.heaterOffBody(heater)
+        try { call(path, "PUT", body) } catch (error: ApiException) { if (error.status == 0) call(path, "PUT", body) else throw error }
+    }
+
+    /** The restart of the server that waits for a person, or null (an administrator only; `GET /updates`). */
+    suspend fun restartWaiting(): RestartWaiting? = parseRestartWaiting(call("/updates"))
+
+    /** Confirms the restart that was on the screen (`POST /updates/restart`), sent once. */
+    suspend fun confirmRestart(shown: RestartWaiting) { call("/updates/restart", "POST", restartBody(shown)) }
 
     /** Where a CNC machine is (`GET`, read only); the text of the answer is read by `CncPosition.parse`. */
     suspend fun cncPosition(machine: String): String = call("/work/machines/${q(machine)}/position")

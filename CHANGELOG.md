@@ -6,10 +6,13 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- **A renewed public certificate is accepted without pairing again (not tried on a phone or a server):** when the key of a server changes and the phone's system trusts the new certificate, the app takes it, for a server already seen with such a certificate. A self-signed or untrusted certificate, and a paired authority of an installation, are judged as before. A server whose certificate changed before this version was ever connected has to be forgotten once.
+- **A renewed public certificate is accepted after you confirm it, with no pairing again (not tried on a phone or a server):** when the key of a server changes and the phone's system trusts the new certificate, for a server already seen with such a certificate, the app shows the new key and asks; after the lock of the phone the new key is kept. Until then nothing is sent to the server, not even a stop. A self-signed or untrusted certificate, and a paired authority of an installation, are refused as before. A server whose certificate changed before this version was ever connected has to be forgotten once.
 
 ### Added
 
+- **A restart of the server that waits for a person can be confirmed from the home page (needs a server with it; not tried on a phone or a server):** an administrator sees why it waits and what it stops, and confirms after the lock of the phone. The confirmation is sent once and names the jobs that were on the screen.
+- **A heater of a 3D printer can be switched off from its card (needs a server with it; not tried on a phone or a printer):** also with the printer orders switched off and on a latched machine. It takes an operator; while the machine works it is asked once. The notice of the server about a heater left on that it switched off, or could not, is told in the eight languages.
+- **The new refusals of the server about keep-out boxes and the restart have their sentence in the eight languages**, and the copies of the settings contract and of the job warnings follow the server.
 - **The switch of the orders to Klipper and OctoPrint printers (needs a server with it; not tried on a phone, a server or a printer):** the page of the settings of the server draws `printer3d_lan_enabled` from the new copy of the contract, and the refusal `printer_lan_off` is told in the eight languages.
 
 ## [0.3.7] - Local network permission on Android 17

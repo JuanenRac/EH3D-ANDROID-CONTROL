@@ -10,6 +10,7 @@ import es.electrohobby3d.eh3d.network.API_MAX_BYTES
 import es.electrohobby3d.eh3d.network.ApiException
 import es.electrohobby3d.eh3d.network.PinDecision
 import es.electrohobby3d.eh3d.network.PinStore
+import es.electrohobby3d.eh3d.network.RenewedCertificate
 import es.electrohobby3d.eh3d.network.readAnswer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,13 +86,24 @@ class PhoneGuardsTest {
         assertEquals(PinDecision.Trusted, pins.decide("h", listOf(pinB, pinA), systemTrusts = false, verifiedPins = listOf(pinA)))
     }
 
-    @Test fun aRenewedPublicCertificateIsAcceptedWithoutPairingAgain() {
+    @Test fun aRenewedPublicCertificateWaitsForThePersonAndNeedsNoPairing() {
         val (pins, _) = store()
         pins.add(pinB, "h")
         pins.markPublic("h")
-        // another issuer, trusted by the system: accepted, and its key is the one kept
+        // another issuer, trusted by the system: not a mismatch, and not taken by itself either
         assertEquals(PinDecision.Renewed(pinC), pins.decide("H", listOf(pinA, pinC), systemTrusts = true))
         assertEquals(PinDecision.Renewed(pinA), pins.decide("h", listOf(pinA), systemTrusts = true))
+    }
+
+    @Test fun nothingOfARenewedCertificateIsKeptUntilThePersonAcceptsIt() {
+        val (pins, _) = store()
+        pins.add(pinB, "h")
+        pins.markPublic("h")
+        val decision = pins.decide("h", listOf(pinA, pinC), systemTrusts = true)
+        assertFalse(pins.take("h", decision, systemTrusts = true))
+        assertEquals(listOf(pinB), pins.pins("h"))
+        pins.accept(RenewedCertificate("h", pinC))
+        assertEquals(PinDecision.Trusted, pins.decide("h", listOf(pinA, pinC), systemTrusts = true))
     }
 
     @Test fun aCertificateTheSystemDoesNotTrustNeverReplacesAKeptKey() {
