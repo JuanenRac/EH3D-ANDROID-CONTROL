@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The check of parity with the iPhone app lists the fixes that only the iPhone app has so far, to be ported, and the shared case of the unit of a drill file expects the sentence of the server** (nothing changes in the app).
+
 ### Changed
 
 - **A renewed public certificate is accepted after you confirm it, with no pairing again (not tried on a phone or a server):** when the key of a server changes and the phone's system trusts the new certificate, for a server already seen with such a certificate, the app shows the new key and asks; after the lock of the phone the new key is kept. Until then nothing is sent to the server, not even a stop. A self-signed or untrusted certificate, and a paired authority of an installation, are refused as before. A server whose certificate changed before this version was ever connected has to be forgotten once.
