@@ -882,5 +882,11 @@
  "El cabezal no mueve ninguna boquilla hasta que una persona confirme que están aparcadas.": "Der Kopf bewegt keine Düse, bis eine Person bestätigt, dass sie geparkt sind.",
  "Mire el cabezal antes de confirmar: todas las boquillas arriba y todos los giros a cero. El servidor no puede comprobarlo.": "Sehen Sie sich den Kopf an, bevor Sie bestätigen: alle Düsen oben und alle Drehachsen auf null. Der Server kann das nicht prüfen.",
  "El servidor ha anotado que las boquillas están aparcadas.": "Der Server hat vermerkt, dass die Düsen geparkt sind.",
- "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "Dieser Server erlaubt keine Bestätigung der Düsen vom Telefon: aktualisieren Sie ihn oder bestätigen Sie am Bedienfeld des Kopfes."
+ "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "Dieser Server erlaubt keine Bestätigung der Düsen vom Telefon: aktualisieren Sie ihn oder bestätigen Sie am Bedienfeld des Kopfes.",
+ "Permiso de red local": "Berechtigung für das lokale Netzwerk",
+ "Tu servidor EH3D suele estar en la misma red que este teléfono (Wi-Fi). Desde Android 17 la app necesita tu permiso para conectar con él. Sin el permiso no hay conexión, ni estado de las máquinas, ni botón de parada que llegue.": "Dein EH3D-Server ist meist im selben Netzwerk wie dieses Telefon (WLAN). Ab Android 17 braucht die App deine Erlaubnis, um sich mit ihm zu verbinden. Ohne sie gibt es keine Verbindung, keinen Maschinenstatus und keine Stopp-Taste, die ankommt.",
+ "En los ajustes del teléfono figura como «Dispositivos cercanos». Con una VPN o con un servidor en Internet puede no hacer falta.": "In den Einstellungen des Telefons heißt sie „Geräte in der Nähe“. Über ein VPN oder mit einem Server im Internet ist sie eventuell nicht nötig.",
+ "Permitir": "Erlauben",
+ "Abrir los ajustes": "Einstellungen öffnen",
+ "Falta el permiso de red local («Dispositivos cercanos»): Android no deja a la app llegar a tu servidor. Concédalo y vuelva a conectar.": "Die Berechtigung für das lokale Netzwerk („Geräte in der Nähe“) fehlt: Android lässt die App deinen Server nicht erreichen. Erlaube sie und verbinde dich erneut."
 }

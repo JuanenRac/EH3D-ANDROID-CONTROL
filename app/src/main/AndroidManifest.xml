@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- To know whether the phone is on the workshop Wi-Fi or on mobile data. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- From Android 17: without it the app cannot reach a server of the Wi-Fi or the cable, nor search for one. Asked for, with what it is for, before the first connection. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Alerts of a machine that stops or waits for the operator. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Listening to the own server while a job runs, only when switched on. -->

@@ -356,6 +356,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     val stack = mutableStateListOf<Page>(Page.Home)
     private var visible = true
     private var poller: Task? = null
+    private var starting: Task? = null
     private var listeners: List<Task> = emptyList()
     private var listening: Eh3dApi? = null
     private var streamsUp: Set<LiveKind> = emptySet()
@@ -385,8 +386,18 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         const val SEARCH_MS = 8_000L
     }
 
+    /** The permission of the local network has just been given: what failed for the lack of it is tried again at once. */
+    fun localNetworkGranted() {
+        if (message == localNetworkMissingText()) message = null
+        if (phase == Phase.SignedIn) { stopListening(); poll() }
+        else if (busy == Busy.No && origin.isNotBlank() && sessions.has()) { starting?.cancel(); phase = Phase.Booting; start() }
+    }
+
+    /** Why a server was not reached: the permission of the local network when that is what is missing, else [otherwise]. */
+    private fun unreached(address: String, otherwise: String): String = if (localNetworkMissing(getApplication(), address)) localNetworkMissingText() else otherwise
+
     private fun start() {
-        viewModelScope.launch {
+        starting = viewModelScope.launch {
             if (origin.isBlank()) { phase = Phase.SignedOut; return@launch }
             api = Eh3dApi(origin, settings = connection)
             val kept = sessions.load(origin)
@@ -402,7 +413,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                     } catch (error: ApiException) {
                         // Only a refusal of the server deletes the kept session; with no link it stays and the start is tried again.
                         if (error.endsKeptSession) { sessions.clear(); api.token = ""; break }
-                        message = tr("Sin conexión con el servidor.")
+                        message = unreached(origin, tr("Sin conexión con el servidor."))
                         phase = Phase.SignedOut
                         delay(wait)
                         wait = (wait * 2).coerceAtMost(60_000L)
@@ -430,7 +441,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 phase = if (needed) Phase.FirstSetup else Phase.SignedOut
                 message = null
                 then(needed)
-            } catch (error: ApiException) { message = errorText(error) } finally { busy = Busy.No }
+            } catch (error: ApiException) { message = if (error.status == 0) unreached(endpoint.origin, errorText(error)) else errorText(error) } finally { busy = Busy.No }
         }
     }
 
@@ -446,7 +457,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             busy = Busy.Working
             try { doSignIn(address, name, password, remember, TwoStep.clean(code)) } catch (error: ApiException) {
                 codeAsked = TwoStep.asksCode(codeAsked, error.status, error.code)
-                message = errorText(error)
+                message = if (error.status == 0) unreached(address, errorText(error)) else errorText(error)
             } finally { busy = Busy.No }
         }
     }
