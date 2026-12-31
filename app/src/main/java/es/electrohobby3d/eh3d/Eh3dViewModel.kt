@@ -258,6 +258,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var workMachines by mutableStateOf(emptyList<WorkMachine>()); private set
     /** The feeder and head nodes of the pick-and-place machines, read only; empty while the server has none or has the nodes switched off. */
     var pnpNodes by mutableStateOf(emptyList<PnpNode>()); private set
+    /** The heads whose confirmation of the parked nozzles is on its way, so that it is not sent twice. */
+    var parkedSending by mutableStateOf(emptySet<String>()); private set
     var revisions by mutableStateOf(RevisionsUi()); private set
     var records by mutableStateOf(RecordsUi()); private set
     var headOutputs by mutableStateOf(emptyMap<String, HeadUi>()); private set
@@ -1086,6 +1088,24 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         if (!canOrder || password.isEmpty() || headOutputs[node]?.loading == true) return
         headNote(node) { it.copy(check = null) }
         headStep(node) { api.headSwitchOn(node, password, order)?.let { result -> headNote(node) { it.copy(check = result) } } }
+    }
+
+    /** Sent once, after the person looked at the head, confirmed and typed the password, which is not kept. */
+    fun headParked(node: String, password: String) {
+        if (!canOrder || password.isEmpty() || node in parkedSending) return
+        parkedSending = parkedSending + node
+        viewModelScope.launch {
+            try {
+                api.confirmHeadParked(node, password)
+                if (login != null) {
+                    pnpNodes = pnpNodes.map { if (it.id == node) it.copy(needsParked = false) else it }
+                    message = tr("El servidor ha anotado que las boquillas están aparcadas.")
+                }
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                else message = if (error.code == "phone_start_refused") tr("Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.") else errorText(error)
+            } finally { parkedSending = parkedSending - node }
+        }
     }
 
     /** Switching off and stopping are sent at once, with no question: a stop is never asked. */

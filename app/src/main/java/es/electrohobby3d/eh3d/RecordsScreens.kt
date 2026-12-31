@@ -145,6 +145,39 @@ private fun MaterialTestCard(t: MaterialTest) {
 }
 
 /**
+ * A head that moves no nozzle until a person says that they are parked: the button is there only while the node says so. The person is asked to look at the head, and
+ * types the password again; nothing sends it by itself.
+ */
+@Composable
+fun HeadParkedBlock(n: PnpNode, model: Eh3dViewModel) {
+    if (n.kind != "head" || !n.enabled || !n.needsParked) return
+    val context = LocalContext.current
+    var asked by remember(n.id) { mutableStateOf(false) }
+    Text(tr("El cabezal no mueve ninguna boquilla hasta que una persona confirme que están aparcadas."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+    OutlinedButton({ asked = true }, enabled = model.canOrder && n.id !in model.parkedSending, modifier = Modifier.fillMaxWidth()) { Text(tr("Boquillas aparcadas")) }
+    if (!asked) return
+    // typed again for this one order; forgotten with the question
+    var password by remember { mutableStateOf("") }
+    AskAgain(
+        n.id, tr("Mire el cabezal antes de confirmar: todas las boquillas arriba y todos los giros a cero. El servidor no puede comprobarlo."), tr("CONFIRMAR"), tr("Cancelar"), true,
+        onConfirm = {
+            val typed = password
+            if (typed.isNotEmpty()) {
+                asked = false
+                context.withPhoneLock(model) { model.headParked(n.id, typed) }
+            }
+        },
+        onDismiss = { asked = false },
+        fields = {
+            OutlinedTextField(
+                password, { password = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Contraseña")) },
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            )
+        },
+    )
+}
+
+/**
  * The dispenser, the actuators and the check of a head node. Stopping and switching off are sent at once, and their buttons are there even when the state cannot be read.
  * Switching on and the check are asked first, with the password typed again and the lock of the phone; the server takes them only while it allows phones to.
  */
