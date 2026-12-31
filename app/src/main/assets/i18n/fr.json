@@ -882,5 +882,11 @@
  "El cabezal no mueve ninguna boquilla hasta que una persona confirme que están aparcadas.": "La tête ne bouge aucune buse tant qu'une personne n'a pas confirmé qu'elles sont garées.",
  "Mire el cabezal antes de confirmar: todas las boquillas arriba y todos los giros a cero. El servidor no puede comprobarlo.": "Regardez la tête avant de confirmer : toutes les buses en haut et toutes les rotations à zéro. Le serveur ne peut pas le vérifier.",
  "El servidor ha anotado que las boquillas están aparcadas.": "Le serveur a noté que les buses sont garées.",
- "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "Ce serveur ne permet pas de confirmer les buses depuis le téléphone : mettez-le à jour ou confirmez sur le panneau de la tête."
+ "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "Ce serveur ne permet pas de confirmer les buses depuis le téléphone : mettez-le à jour ou confirmez sur le panneau de la tête.",
+ "Permiso de red local": "Autorisation du réseau local",
+ "Tu servidor EH3D suele estar en la misma red que este teléfono (Wi-Fi). Desde Android 17 la app necesita tu permiso para conectar con él. Sin el permiso no hay conexión, ni estado de las máquinas, ni botón de parada que llegue.": "Votre serveur EH3D est en général sur le même réseau que ce téléphone (Wi-Fi). À partir d'Android 17, l'application a besoin de votre autorisation pour s'y connecter. Sans elle, pas de connexion, pas d'état des machines et aucun bouton d'arrêt qui arrive.",
+ "En los ajustes del teléfono figura como «Dispositivos cercanos». Con una VPN o con un servidor en Internet puede no hacer falta.": "Dans les réglages du téléphone, elle figure sous « Appareils à proximité ». Avec un VPN ou un serveur sur Internet, elle peut être inutile.",
+ "Permitir": "Autoriser",
+ "Abrir los ajustes": "Ouvrir les réglages",
+ "Falta el permiso de red local («Dispositivos cercanos»): Android no deja a la app llegar a tu servidor. Concédalo y vuelva a conectar.": "L'autorisation du réseau local (« Appareils à proximité ») manque : Android ne laisse pas l'application atteindre votre serveur. Accordez-la et reconnectez-vous."
 }

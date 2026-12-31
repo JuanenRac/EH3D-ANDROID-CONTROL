@@ -23,7 +23,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -142,11 +146,15 @@ private fun Root(model: Eh3dViewModel) {
         Eh3dSplash { splash = false }
         return
     }
-    Box(Modifier.fillMaxSize().statusBarsPadding()) {
-        when (model.phase) {
-            Phase.Booting -> RestoringScreen()
-            Phase.SignedOut, Phase.FirstSetup -> EntryScreen(model)
-            Phase.SignedIn -> AppFrame(model)
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        // a kept session connects by itself: the permission is offered here too (the entry screen has its own card, for the address being typed)
+        if (model.phase == Phase.Booting || model.phase == Phase.SignedIn) LocalNetworkCard(rememberLocalNetworkAccess(model.origin) { model.localNetworkGranted() }, Modifier.padding(8.dp))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (model.phase) {
+                Phase.Booting -> RestoringScreen()
+                Phase.SignedOut, Phase.FirstSetup -> EntryScreen(model)
+                Phase.SignedIn -> AppFrame(model)
+            }
         }
     }
     // the update is only looked for, never installed, without the person asking

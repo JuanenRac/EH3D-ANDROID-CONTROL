@@ -882,5 +882,11 @@
  "El cabezal no mueve ninguna boquilla hasta que una persona confirme que están aparcadas.": "The head moves no nozzle until a person confirms that they are parked.",
  "Mire el cabezal antes de confirmar: todas las boquillas arriba y todos los giros a cero. El servidor no puede comprobarlo.": "Look at the head before you confirm: every nozzle up and every rotation at zero. The server cannot check it.",
  "El servidor ha anotado que las boquillas están aparcadas.": "The server has noted that the nozzles are parked.",
- "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "This server does not let a phone confirm the nozzles: update it or confirm at the panel of the head."
+ "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "This server does not let a phone confirm the nozzles: update it or confirm at the panel of the head.",
+ "Permiso de red local": "Local network permission",
+ "Tu servidor EH3D suele estar en la misma red que este teléfono (Wi-Fi). Desde Android 17 la app necesita tu permiso para conectar con él. Sin el permiso no hay conexión, ni estado de las máquinas, ni botón de parada que llegue.": "Your EH3D server is usually on the same network as this phone (Wi-Fi). From Android 17 the app needs your permission to connect to it. Without it there is no connection, no state of the machines and no stop button that gets through.",
+ "En los ajustes del teléfono figura como «Dispositivos cercanos». Con una VPN o con un servidor en Internet puede no hacer falta.": "In the settings of the phone it is listed as “Nearby devices”. Through a VPN or with a server on the Internet it may not be needed.",
+ "Permitir": "Allow",
+ "Abrir los ajustes": "Open the settings",
+ "Falta el permiso de red local («Dispositivos cercanos»): Android no deja a la app llegar a tu servidor. Concédalo y vuelva a conectar.": "The local network permission (“Nearby devices”) is missing: Android does not let the app reach your server. Allow it and connect again."
 }

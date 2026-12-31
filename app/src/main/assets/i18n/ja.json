@@ -882,5 +882,11 @@
  "El cabezal no mueve ninguna boquilla hasta que una persona confirme que están aparcadas.": "ノズルが退避していることを人が確認するまで、ヘッドはどのノズルも動かしません。",
  "Mire el cabezal antes de confirmar: todas las boquillas arriba y todos los giros a cero. El servidor no puede comprobarlo.": "確認する前にヘッドを見てください。すべてのノズルが上にあり、すべての回転がゼロであること。サーバーは確認できません。",
  "El servidor ha anotado que las boquillas están aparcadas.": "サーバーはノズルが退避済みであることを記録しました。",
- "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "このサーバーではスマートフォンからノズルを確認できません。サーバーを更新するか、ヘッドの操作パネルで確認してください。"
+ "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "このサーバーではスマートフォンからノズルを確認できません。サーバーを更新するか、ヘッドの操作パネルで確認してください。",
+ "Permiso de red local": "ローカルネットワークの権限",
+ "Tu servidor EH3D suele estar en la misma red que este teléfono (Wi-Fi). Desde Android 17 la app necesita tu permiso para conectar con él. Sin el permiso no hay conexión, ni estado de las máquinas, ni botón de parada que llegue.": "EH3D サーバーは通常、この電話と同じネットワーク（Wi-Fi）にあります。Android 17 以降、接続するにはアプリに許可が必要です。許可がないと接続も機械の状態表示もできず、停止ボタンも届きません。",
+ "En los ajustes del teléfono figura como «Dispositivos cercanos». Con una VPN o con un servidor en Internet puede no hacer falta.": "電話の設定では「付近のデバイス」と表示されます。VPN 経由やインターネット上のサーバーでは不要な場合があります。",
+ "Permitir": "許可",
+ "Abrir los ajustes": "設定を開く",
+ "Falta el permiso de red local («Dispositivos cercanos»): Android no deja a la app llegar a tu servidor. Concédalo y vuelva a conectar.": "ローカルネットワークの権限（「付近のデバイス」）がありません。Android はアプリからサーバーへの接続を許可しません。許可してから接続し直してください。"
 }

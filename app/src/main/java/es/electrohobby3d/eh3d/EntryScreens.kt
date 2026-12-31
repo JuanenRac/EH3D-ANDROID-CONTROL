@@ -121,6 +121,7 @@ fun EntryScreen(model: Eh3dViewModel) {
     var otp by remember { mutableStateOf("") }
     val setup = model.phase == Phase.FirstSetup
     val working = model.busy != Busy.No
+    val network = rememberLocalNetworkAccess(host) { model.localNetworkGranted() }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Forge.SignInGlow, Forge.Background, Forge.Background)))) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 32.dp),
@@ -131,6 +132,7 @@ fun EntryScreen(model: Eh3dViewModel) {
             Text("EH3D", fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp, color = Forge.Text)
             Text(tr("Control de máquinas"), color = Forge.Dim, fontSize = 13.sp)
             Spacer(Modifier.height(28.dp))
+            LocalNetworkCard(network, Modifier.padding(bottom = 14.dp))
             Panel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -148,7 +150,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                         Text(tr("Fuera de la red local solo se admite https://: la contraseña no viajará sin cifrar."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                     }
                     if (model.connection.mdns) {
-                        TextButton(onClick = { model.searchNetwork() }, enabled = !model.searching && !working) {
+                        TextButton(onClick = { network.before { model.searchNetwork() } }, enabled = !model.searching && !working) {
                             if (model.searching) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Forge.Amber)
                             Spacer(Modifier.width(8.dp))
                             Text(tr("Buscar en la red"))
@@ -156,7 +158,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                         model.candidates.forEach { found -> TextButton(onClick = { host = found.address; port = found.port.toString() }) { Text(found.label) } }
                         if (model.searchEnded && model.candidates.isEmpty()) Text(tr("No se ha encontrado ningún servidor."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = { model.connect(host, port) {} }, enabled = host.isNotBlank() && !working, modifier = Modifier.align(Alignment.End)) {
+                    TextButton(onClick = { network.before { model.connect(host, port) {} } }, enabled = host.isNotBlank() && !working, modifier = Modifier.align(Alignment.End)) {
                         if (model.busy == Busy.Connecting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Forge.Amber)
                         Spacer(Modifier.width(8.dp))
                         Text(if (model.busy == Busy.Connecting) tr("Conectando…") else tr("Conectar"))
@@ -191,7 +193,7 @@ fun EntryScreen(model: Eh3dViewModel) {
                         if (host.isNotBlank() && target == null && !ServerEndpoint.needsSecureConnection(host)) {
                             Text(tr("La dirección del servidor no es válida (use una dirección de la red local o https://)."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
                         }
-                        val send = { if (setup) model.firstSetup(code, name, password) else target?.let { model.signIn(it, name, password, remember, if (asksCode) otp else ""); otp = "" }; Unit }
+                        val send = { network.before { if (setup) model.firstSetup(code, name, password) else target?.let { model.signIn(it, name, password, remember, if (asksCode) otp else ""); otp = "" }; Unit } }
                         var askPlain by remember(target) { mutableStateOf(false) }
                         val plain = target != null && ServerEndpoint.isPlain(target)
                         if (plain) Text(tr("Conexión sin cifrar (http://): la contraseña viajará en claro por la red local."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)

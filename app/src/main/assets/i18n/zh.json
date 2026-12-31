@@ -882,5 +882,11 @@
  "El cabezal no mueve ninguna boquilla hasta que una persona confirme que están aparcadas.": "在有人确认吸嘴已归位之前,贴装头不会移动任何吸嘴。",
  "Mire el cabezal antes de confirmar: todas las boquillas arriba y todos los giros a cero. El servidor no puede comprobarlo.": "确认前请查看贴装头:所有吸嘴处于上位,所有旋转轴归零。服务器无法检查。",
  "El servidor ha anotado que las boquillas están aparcadas.": "服务器已记录吸嘴已归位。",
- "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "此服务器不允许用手机确认吸嘴:请更新服务器,或在贴装头面板上确认。"
+ "Este servidor no deja confirmar las boquillas desde el teléfono: actualícelo o confirme en el panel del cabezal.": "此服务器不允许用手机确认吸嘴:请更新服务器,或在贴装头面板上确认。",
+ "Permiso de red local": "本地网络权限",
+ "Tu servidor EH3D suele estar en la misma red que este teléfono (Wi-Fi). Desde Android 17 la app necesita tu permiso para conectar con él. Sin el permiso no hay conexión, ni estado de las máquinas, ni botón de parada que llegue.": "您的 EH3D 服务器通常与本手机处于同一网络（Wi-Fi）。从 Android 17 起，应用需要您的许可才能连接它。没有该权限就无法连接，看不到机器状态，停止按钮也无法送达。",
+ "En los ajustes del teléfono figura como «Dispositivos cercanos». Con una VPN o con un servidor en Internet puede no hacer falta.": "在手机设置中它显示为“附近设备”。通过 VPN 连接或服务器位于互联网时，可能不需要。",
+ "Permitir": "允许",
+ "Abrir los ajustes": "打开设置",
+ "Falta el permiso de red local («Dispositivos cercanos»): Android no deja a la app llegar a tu servidor. Concédalo y vuelva a conectar.": "缺少本地网络权限（“附近设备”）：Android 不允许应用访问您的服务器。请授予权限后重新连接。"
 }
