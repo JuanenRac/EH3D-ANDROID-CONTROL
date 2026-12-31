@@ -85,6 +85,35 @@ class PhoneGuardsTest {
         assertEquals(PinDecision.Trusted, pins.decide("h", listOf(pinB, pinA), systemTrusts = false, verifiedPins = listOf(pinA)))
     }
 
+    @Test fun aRenewedPublicCertificateIsAcceptedWithoutPairingAgain() {
+        val (pins, _) = store()
+        pins.add(pinB, "h")
+        pins.markPublic("h")
+        // another issuer, trusted by the system: accepted, and its key is the one kept
+        assertEquals(PinDecision.Renewed(pinC), pins.decide("H", listOf(pinA, pinC), systemTrusts = true))
+        assertEquals(PinDecision.Renewed(pinA), pins.decide("h", listOf(pinA), systemTrusts = true))
+    }
+
+    @Test fun aCertificateTheSystemDoesNotTrustNeverReplacesAKeptKey() {
+        val (pins, _) = store()
+        pins.add(pinB, "h")
+        pins.markPublic("h")
+        assertEquals(PinDecision.Mismatch, pins.decide("h", listOf(pinA, pinC), systemTrusts = false, verifiedPins = emptyList()))
+        assertEquals(PinDecision.Mismatch, pins.decide("h", emptyList(), systemTrusts = true))
+    }
+
+    @Test fun aServerNeverSeenWithAPublicChainKeepsItsKeyAndForgettingDropsTheMark() {
+        val (pins, map) = store()
+        // a key paired for the installation's own authority: a public chain that does not carry it is refused
+        pins.add(pinB, "h")
+        assertFalse(pins.isPublic("h"))
+        assertEquals(PinDecision.Mismatch, pins.decide("h", listOf(pinA, pinC), systemTrusts = true))
+        pins.markPublic("H")
+        assertTrue(pins.isPublic("h"))
+        pins.clear("h")
+        assertTrue(map.isEmpty())
+    }
+
     @Test fun theQrCodeOfStudioCarriesAPinAndOptionallyAHost() {
         assertEquals(null to pinA, PinStore.parseQr("eh3d-pin:$pinA"))
         assertEquals("10.20.30.40:18200" to pinA, PinStore.parseQr(" eh3d-pin:10.20.30.40:18200:$pinA "))

@@ -18,12 +18,14 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-/** What is decided about the chain of certificates a secure server shows (the same rules as the iPhone app's `PinStore.decide`). */
+/** What is decided about the chain of certificates a secure server shows (the rules of the iPhone app's `PinStore.decide`, plus [Renewed], which that app does not have yet). */
 sealed interface PinDecision {
     /** The chain holds a key already pinned for this server. */
     data object Trusted : PinDecision
     /** Nothing is pinned yet and the system already trusts the chain: this pin is kept for next time. */
     data class FirstUse(val pin: String) : PinDecision
+    /** The key changed, the server was already seen with a certificate the system trusts and the system trusts the new one: it is accepted and its key kept, with no pairing again. */
+    data class Renewed(val pin: String) : PinDecision
     /** A pin exists and nothing in the chain matches it: the connection is refused and the person told. */
     data object Mismatch : PinDecision
     /** Nothing is pinned and the system does not trust the chain either (a private authority): refused until that key is paired. */
@@ -36,6 +38,16 @@ sealed interface PinDecision {
  */
 class PinStore(private val get: (String) -> String?, private val put: (String, String) -> Unit, private val remove: (String) -> Unit) {
     private fun key(host: String) = "pin_" + host.lowercase()
+    private fun publicKey(host: String) = "pinpublic_" + host.lowercase()
+
+    /** Whether a kept key of [host] has been seen in a chain the system trusts: only then is a renewed certificate accepted. */
+    fun isPublic(host: String): Boolean = get(publicKey(host)) != null
+
+    /** Records what [isPublic] answers. */
+    fun markPublic(host: String) = put(publicKey(host), "1")
+
+    /** The next certificate of [host] is judged by its kept keys only, until one is seen again in a chain the system trusts. */
+    fun unmarkPublic(host: String) = remove(publicKey(host))
 
     fun pins(host: String): List<String> = get(key(host)).orEmpty().split(',').filter { it.isNotEmpty() }
 
@@ -46,7 +58,7 @@ class PinStore(private val get: (String) -> String?, private val put: (String, S
         put(key(host), list.takeLast(4).joinToString(","))
     }
 
-    fun clear(host: String) = remove(key(host))
+    fun clear(host: String) { remove(key(host)); unmarkPublic(host) }
 
     /**
      * Decides about a chain: [chainPins] are the pins of every certificate the server showed, the leaf first; [systemTrusts] is the answer of the system's own check; [verifiedPins] are the
@@ -54,8 +66,11 @@ class PinStore(private val get: (String) -> String?, private val put: (String, S
      */
     fun decide(host: String, chainPins: List<String>, systemTrusts: Boolean, verifiedPins: List<String>? = null): PinDecision {
         val kept = pins(host)
-        if (kept.isNotEmpty()) return if (usable(chainPins, systemTrusts, verifiedPins).any { it in kept }) PinDecision.Trusted else PinDecision.Mismatch
+        val matches = usable(chainPins, systemTrusts, verifiedPins).any { it in kept }
+        if (matches) return PinDecision.Trusted
         val first = chainPins.firstOrNull() ?: return PinDecision.Mismatch
+        // a chain the system does not trust (self-signed, private authority) never replaces a kept key, and neither does a public one for a server never seen with such a chain
+        if (kept.isNotEmpty()) return if (systemTrusts && isPublic(host)) PinDecision.Renewed(chainPins.getOrNull(1) ?: first) else PinDecision.Mismatch
         // a public chain pins the issuer of the leaf (not the root, which signs for everybody); a private one pins the installation's own authority, the top of what the server shows
         return if (systemTrusts) PinDecision.FirstUse(chainPins.getOrNull(1) ?: first)
         else PinDecision.UnknownAuthority(chainPins.last())
@@ -90,7 +105,8 @@ class PinStore(private val get: (String) -> String?, private val put: (String, S
 
 /**
  * The trust of the app in the certificate of its server: the system's own authorities (never the ones a person installed on the phone), plus the pin of the key kept the first time for each
- * server; a chain that the system does not trust is accepted only when it leads to a key already paired for that server. The host name is still checked by HttpsURLConnection.
+ * server; a chain that the system does not trust is accepted only when it leads to a key already paired for that server; a new key in a chain the system trusts is accepted for a server
+ * already seen with such a chain (a renewed public certificate). The host name is still checked by HttpsURLConnection.
  */
 object ServerTrust {
     /** The switch of the pinning (on by default): off, a secure connection is judged by the authorities of the system only and no key of a server is kept. */
@@ -119,6 +135,8 @@ object ServerTrust {
         val (named, pin) = PinStore.parseQr(qrText) ?: return false
         if (host.isBlank() || (named != null && !named.equals(host, ignoreCase = true))) return false
         pins.add(pin, host)
+        // a key paired by hand is the only one accepted until it has been seen in a chain the system trusts
+        pins.unmarkPublic(host)
         return pins.pins(host).contains(pin)
     }
 
@@ -168,8 +186,9 @@ object ServerTrust {
                     }
                 }
                 when (val decision = pins.decide(host, hashes, systemTrusts, verified)) {
-                    PinDecision.Trusted -> Unit
-                    is PinDecision.FirstUse -> pins.add(decision.pin, host)
+                    PinDecision.Trusted -> if (systemTrusts) pins.markPublic(host)
+                    is PinDecision.FirstUse -> { pins.add(decision.pin, host); pins.markPublic(host) }
+                    is PinDecision.Renewed -> pins.add(decision.pin, host)
                     PinDecision.Mismatch, is PinDecision.UnknownAuthority -> { mismatchHost = host; throw CertificateException("the certificate of the server is not the one paired") }
                 }
             }

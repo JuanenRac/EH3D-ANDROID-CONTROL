@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A renewed public certificate is accepted without pairing again (not tried on a phone or a server):** when the key of a server changes and the phone's system trusts the new certificate, the app takes it, for a server already seen with such a certificate. A self-signed or untrusted certificate, and a paired authority of an installation, are judged as before. A server whose certificate changed before this version was ever connected has to be forgotten once.
+
 ### Added
 
 - **The switch of the orders to Klipper and OctoPrint printers (needs a server with it; not tried on a phone, a server or a printer):** the page of the settings of the server draws `printer3d_lan_enabled` from the new copy of the contract, and the refusal `printer_lan_off` is told in the eight languages.
