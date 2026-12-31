@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **The switch of the orders to Klipper and OctoPrint printers (needs a server with it; not tried on a phone, a server or a printer):** the page of the settings of the server draws `printer3d_lan_enabled` from the new copy of the contract, and the refusal `printer_lan_off` is told in the eight languages.
+
 ## [0.3.7] - Local network permission on Android 17
 
 ### Before updating
