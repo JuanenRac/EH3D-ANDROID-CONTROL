@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **The documents describe the app again:** the eight README files count the settings of the server as the copy of its contract has them (185 keys in 18 groups) and say that the faster notices exist and are off by default; the manifest no longer says that the phone confirms the step of a job, and the platform notes no longer say that the server cannot move a machine by hand. A test compares the counts with the contract. Not compiled or run yet.
 - **Two jobs of a machine that follow each other between two readings are both told:** the end of the first one is notified. Not compiled or tried on a phone yet.
 - **With tools switched off or a start tool, the summary before sending is the one of the plan without them** (its time included), asked to the server; until it answers, sending is held. Not compiled or tried on a phone or a server yet.
 - **A port written with the address of the server is no longer replaced by the one of the port field:** when they differ nothing is sent, and a bracketed IPv6 address keeps its colons.
