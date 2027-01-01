@@ -39,7 +39,7 @@ class ServerErrorsContractTest {
         "revision_withdrawn", "unknown_revision",
         "pnp_head_check_missing", "printer_lan_off", "bad_keepout", "no_restart_waiting", "restart_changed",
         "course_unknown", "token_needed",
-        "keepout_crossed", "keepout_unchecked",
+        "keepout_crossed", "keepout_unchecked", "laser_position_changed",
     )
 
     private fun load() { ServerErrors.install(table.readText(Charsets.UTF_8)) }
@@ -63,7 +63,7 @@ class ServerErrorsContractTest {
         load()
         val without = addedLater.filter { code -> ServerErrors.LANGUAGES.any { language -> ServerErrors.text(code, language) == null } }
         assertEquals(emptyList<String>(), without)
-        assertEquals(127, addedLater.size)
+        assertEquals(128, addedLater.size)
         assertEquals(addedLater.size, addedLater.toSet().size)
     }
 
