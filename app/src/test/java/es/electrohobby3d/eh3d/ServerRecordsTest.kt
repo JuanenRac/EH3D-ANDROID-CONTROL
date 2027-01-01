@@ -103,7 +103,7 @@ class ServerRecordsTest {
     }
 
     @Test fun `the phase of the dispenser and what a check did not pass are told in words`() {
-        Tr.language = "es"
+        Tr.useTable("es", emptyMap())
         for (phase in listOf("idle", "pulsing", "retracting", "priming")) assertNotEquals(phase, dispenserPhaseText(phase))
         assertEquals("a word of a newer head", dispenserPhaseText("a word of a newer head"))
         for (n in 1..5) {
