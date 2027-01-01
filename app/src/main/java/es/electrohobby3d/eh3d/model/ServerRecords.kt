@@ -79,6 +79,12 @@ data class HeadActuator(val id: Int, val configured: Boolean, val percent: Int, 
 /** What a head node says of its outputs; [dispenserPhase] is `idle`, `pulsing`, `retracting` or `priming`. */
 data class HeadOutputs(val actuators: List<HeadActuator>, val dispenserConfigured: Boolean, val dispenserPhase: String)
 
+/** What follows an actuator that the head switched off by itself because its time ran out. */
+fun timedOutMark(timedOut: Boolean): String = if (timedOut) " ⏱" else ""
+
+/** How many files of a printer the list does not show. */
+fun skippedMark(skipped: Long): String = "⚠ +$skipped"
+
 fun parseHeadOutputs(text: String): HeadOutputs? {
     val root = runCatching { JSONObject(text) }.getOrNull() ?: return null
     val list = root.optJSONArray("actuators") ?: return null

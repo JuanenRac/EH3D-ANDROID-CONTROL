@@ -59,7 +59,8 @@ fun prepareReady(p: PrepareUi): Boolean {
     if (p.loading || p.busy) return false
     fun sideReady(st: SideState): Boolean {
         val view = st.view ?: return false
-        return st.error.isEmpty() && !Prepare.nothingLeft(Prepare.toolOrder(view), sideSkipped(st))
+        // with tools left out, not before the server has planned the job without them
+        return st.error.isEmpty() && Prepare.summaryView(st) != null && !Prepare.nothingLeft(Prepare.toolOrder(view), sideSkipped(st))
     }
     return when (p.work) {
         Work.Drill -> sideReady(p.drill)
@@ -70,7 +71,12 @@ fun prepareReady(p: PrepareUi): Boolean {
 }
 
 /** The plans of what is about to be sent: one, or two for a drilling and a routing pair. */
-private fun plannedViews(p: PrepareUi): List<JobView> = when (p.work) { Work.Gcode -> listOfNotNull(p.gcodeView); Work.Drill -> listOfNotNull(p.drill.view); Work.Route -> listOfNotNull(p.route.view); else -> listOfNotNull(p.drill.view, p.route.view) }
+private fun plannedViews(p: PrepareUi): List<JobView> = when (p.work) {
+    Work.Gcode -> listOfNotNull(p.gcodeView)
+    Work.Drill -> listOfNotNull(Prepare.summaryView(p.drill))
+    Work.Route -> listOfNotNull(Prepare.summaryView(p.route))
+    else -> listOfNotNull(Prepare.summaryView(p.drill), Prepare.summaryView(p.route))
+}
 
 @Composable
 fun PreparePage(model: Eh3dViewModel, machineId: String) {
@@ -125,7 +131,7 @@ private fun SideCard(model: Eh3dViewModel, machineId: String, side: Side, st: Si
         if (side == Side.Drill && st.hasFile) DrillFormatChoice(model, machineId)
         if (st.error.isNotEmpty()) Text(st.error, color = Forge.Orange)
         val view = st.view
-        if (view != null) ToolsList(model, side, st, view)
+        if (view != null) ToolsList(model, machineId, side, st, view)
     }
 }
 
@@ -144,7 +150,7 @@ private fun DrillFormatChoice(model: Eh3dViewModel, machineId: String) {
 }
 
 @Composable
-private fun ToolsList(model: Eh3dViewModel, side: Side, st: SideState, view: JobView) {
+private fun ToolsList(model: Eh3dViewModel, machineId: String, side: Side, st: SideState, view: JobView) {
     val order = Prepare.toolOrder(view)
     val skipped = Prepare.skipTools(order, st.off, st.startAt)
     val diameters = if (side == Side.Drill) Prepare.declaredDiameters(st.text) else emptyMap()
@@ -165,14 +171,15 @@ private fun ToolsList(model: Eh3dViewModel, side: Side, st: SideState, view: Job
                     Text(parts.joinToString(" · "), color = if (number in skipped) Forge.Dim else Forge.Text, style = MaterialTheme.typography.bodyMedium)
                     if (before) Text(tr("Se omite: va antes de la herramienta de inicio."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
                 }
-                FilterChip(st.startAt == number, { model.toggleStartAt(side, number) }, { Text(tr("Empezar aquí")) }, enabled = number !in st.off)
-                Switch(number !in st.off, { model.toggleToolOff(side, number) }, enabled = model.canOperate)
+                FilterChip(st.startAt == number, { model.toggleStartAt(machineId, side, number) }, { Text(tr("Empezar aquí")) }, enabled = number !in st.off)
+                Switch(number !in st.off, { model.toggleToolOff(machineId, side, number) }, enabled = model.canOperate)
             }
         }
     }
     val left = order.filter { it !in skipped }
     if (left.isEmpty()) Text(tr("No queda nada por hacer: todas las herramientas están desactivadas o el trabajo ya está hecho."), color = Forge.Orange)
-    else Text(trf("Se harán %d de %d herramientas · estimado %s", left.size, order.size, formatDuration(view.estimateS)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+    // the time is the one of the plan without the tools left out; until it arrives none is shown
+    else Prepare.summaryView(st)?.let { Text(trf("Se harán %d de %d herramientas · estimado %s", left.size, order.size, formatDuration(it.estimateS)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
     JobNotes(emptyList(), 0, view.spindleWarnings)
 }
 

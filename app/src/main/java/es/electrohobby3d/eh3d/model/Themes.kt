@@ -38,6 +38,23 @@ data class Palette(
     val signInGlow: Long,
 )
 
+/**
+ * The ink for a word written large on a fill of danger, green or orange: the one of the theme, or black where that one cannot be read
+ * (a contrast under 4 as WCAG measures it). Colours are ARGB numbers.
+ */
+fun readableInk(fill: Long, onSignal: Long): Long {
+    fun light(argb: Long): Double {
+        fun part(shift: Int): Double {
+            val c = ((argb shr shift) and 0xFF) / 255.0
+            return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
+    }
+    val a = light(fill)
+    val b = light(onSignal)
+    return if ((maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05) >= 4.0) onSignal else 0xFF000000
+}
+
 /** A theme: the id that is saved, whether its surfaces are light, and its colours. */
 enum class ThemeId(val id: String, val light: Boolean, val palette: Palette) {
     Forge("forge", false, Palette(

@@ -552,11 +552,13 @@ open class Eh3dApi(
                         if (n < 0) break
                         written += n
                         if (written > max) throw ApiException(status, "download_too_big", "the file is longer than the server said")
-                        out.write(buffer, 0, n)
+                        // a copy that cannot be written is not a server that does not answer
+                        try { out.write(buffer, 0, n) } catch (error: IOException) { throw ApiException(status, "local_write", error.message ?: "the copy cannot be written") }
                     }
                     val declared = connection.getHeaderField("Content-Length")?.toLongOrNull()
                     if (declared != null && written != declared) throw ApiException(0, "unreachable", "the file did not arrive whole")
                 }
+            } catch (error: ApiException) { throw error
             } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
         } finally { connection.disconnect() }
     }

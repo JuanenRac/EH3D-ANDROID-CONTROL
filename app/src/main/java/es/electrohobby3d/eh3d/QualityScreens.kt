@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.sp
 import es.electrohobby3d.eh3d.model.Finding
 import es.electrohobby3d.eh3d.model.HeadStatus
 import es.electrohobby3d.eh3d.model.Quality
+import es.electrohobby3d.eh3d.model.readableInk
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Color
 
 /** The levels of the ring that the screen offers; 0 turns it off (or, for the picture, leaves it as it is). */
 val LightLevels = listOf(0, 30, 60, 80)
@@ -108,7 +111,7 @@ private fun Verdict(q: Quality?, busy: Boolean) {
     }
     Box(Modifier.fillMaxWidth().height(96.dp).background(color, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
         if (busy) CircularProgressIndicator(Modifier.size(32.dp), color = Forge.Amber)
-        else Text(word, fontSize = if (word.length > 12) 22.sp else 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = if (q == null) Forge.Dim else Forge.OnSignal)
+        else Text(word, fontSize = if (word.length > 12) 22.sp else 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = if (q == null) Forge.Dim else Color(readableInk(color.toArgb().toLong() and 0xFFFFFFFFL, Forge.OnSignal.toArgb().toLong() and 0xFFFFFFFFL)))
     }
 }
 

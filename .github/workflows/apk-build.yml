@@ -9,7 +9,7 @@
 # The APK that leaves here is UNSIGNED, and no signing key exists in this workflow: the build stops when it finds a keystore or a key setting. The signature of the release
 # (apksigner with the key of the owner) is made on the maintainer's machine, from this artifact, and the keystore never leaves it. With dry_run on (the default) nothing but
 # the artifact is made; with it off a DRAFT release v<version> with the unsigned APK is also prepared by a separate job that waits for the approval of the owner.
-# A failed or stuck build writes the Job Summary and opens (or updates) the issue "build-failed"; a later good build closes it. build-watch.yml finds a build that never ends.
+# A failed or stuck build writes the Job Summary and opens (or updates) the issue "build-failed"; a later good build closes it. build-watchdog.yml, started by hand, finds a build that never ends.
 
 name: APK build (manual)
 

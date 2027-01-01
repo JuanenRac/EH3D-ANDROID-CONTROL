@@ -6,6 +6,15 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **Two jobs of a machine that follow each other between two readings are both told:** the end of the first one is notified. Not compiled or tried on a phone yet.
+- **With tools switched off or a start tool, the summary before sending is the one of the plan without them** (its time included), asked to the server; until it answers, sending is held. Not compiled or tried on a phone or a server yet.
+- **A port written with the address of the server is no longer replaced by the one of the port field:** when they differ nothing is sent, and a bracketed IPv6 address keeps its colons.
+- **While a setting is being saved the controls of the others wait**, instead of dropping what is pressed.
+- **An update whose installer was closed is offered again** on coming back to the app, and the return from the permission screen also resumes the update from GitHub.
+- **A copy of a printer file that cannot be written on the phone is told as that**, not as a server that does not answer.
+- The head outputs mark an actuator cut because its time ran out, the verdict of a head check leaves when another order is sent, and the list of files of a printer says how many it leaves out.
+- The word of the quality verdict is black where the light ink could not be read, and Back closes the file shown on the attachments page before leaving it.
+- The unused store of a user and password is removed (what an earlier version kept is still deleted at the first start); the tests of the build have EH3D-SERVER next to them, so the ones that compare with it run; comments about the watchdog and the lock screen notices say what is done.
 - **A G-code job refused by the keep-out boxes is explained** in the eight languages (`422 keepout_crossed` and `422 keepout_unchecked`), with the box and the line that the server names; the copies of the catalog of refusals and of the settings contract follow the server. Not compiled or tried on a phone or a machine yet.
 - **A laser head found elsewhere than where its job was analysed is explained** in the eight languages (`409 laser_position_changed`: nothing is sent and the job has to be prepared again); the copy of the catalog of refusals follows the server. Not compiled or tried on a phone or a machine yet.
 - **A machine held by an interlock keeps its emergency stop** (as in the iPhone app): the server latches it before it talks to the machine, so it may still be moving. Not compiled or tried on a phone or a machine yet.

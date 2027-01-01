@@ -40,6 +40,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import es.electrohobby3d.eh3d.model.Fleet
+import es.electrohobby3d.eh3d.model.FleetMachine
+import es.electrohobby3d.eh3d.model.Prepare
+import es.electrohobby3d.eh3d.model.SideState
+import es.electrohobby3d.eh3d.model.JobView
+import es.electrohobby3d.eh3d.model.Hole
+import es.electrohobby3d.eh3d.model.fleetJobs
 
 class ModelEdgesTest {
     private fun job(percent: Int, estimate: Double) = ActiveJob("j", "n", "drill", "running", "ana", 0, 0, 0, 0, percent, null, estimate)
@@ -368,5 +375,33 @@ class ModelEdgesTest {
         assertFalse(Roles.canAdmin("operator"))
         assertTrue(Roles.canAdmin("admin"))
         assertNotNull(Roles)
+    }
+
+    @Test fun `a job that gave way to another between two readings has ended`() {
+        fun fleet(job: String, state: String) = Fleet(listOf(FleetMachine("m1", "Mill", "", "", "node", "busy", ActiveJob(job, job, "drill", state, "ana", 0, 1, 0, 1, 0, null, 0.0), 0)), 0, 1, 0)
+        val before = fleet("a", "running")
+        val kinds = { now: Fleet -> fleetNotices(fleetStates(before), now, fleetJobs(before)).map { it.kind } }
+        assertEquals(listOf(NoticeKind.Ended), kinds(fleet("b", "running")))
+        assertEquals(listOf(NoticeKind.Ended, NoticeKind.Waiting), kinds(fleet("b", "waiting_operator")))
+        assertEquals(emptyList<NoticeKind>(), kinds(fleet("a", "running")))
+    }
+
+    @Test fun `a save on its way holds the controls of every setting`() {
+        assertTrue(settingsControlsBusy("any"))
+        assertFalse(settingsControlsBusy(null))
+    }
+
+    @Test fun `an actuator cut by its time and the files left out are told`() {
+        assertEquals(" ⏱", es.electrohobby3d.eh3d.model.timedOutMark(true))
+        assertEquals("", es.electrohobby3d.eh3d.model.timedOutMark(false))
+        assertEquals("⚠ +3", es.electrohobby3d.eh3d.model.skippedMark(3))
+    }
+
+    @Test fun `with tools left out only the plan without them is the summary`() {
+        val whole = JobView("drill", "a", emptyList(), listOf(Hole(1, 0.0, 0.0), Hole(2, 1.0, 1.0)), emptyList(), null, 2, emptyList(), 60.0, 1.0)
+        val rest = whole.copy(items = 1, estimateS = 30.0)
+        assertEquals(whole, Prepare.summaryView(SideState(view = whole)))
+        assertNull(Prepare.summaryView(SideState(view = whole, off = setOf(1))))
+        assertEquals(rest, Prepare.summaryView(SideState(view = whole, off = setOf(1), trimmed = rest)))
     }
 }

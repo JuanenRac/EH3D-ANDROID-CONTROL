@@ -69,17 +69,23 @@ data class Notice(val machineId: String, val machineName: String, val kind: Noti
 /** The state of every machine as the notices compare it: the state of its job, else its own. */
 fun fleetStates(fleet: Fleet): Map<String, String> = fleet.machines.associate { it.id to (it.job?.state ?: it.state) }
 
-/** The notices between the states that were seen before and the fleet now; nothing when there was nothing to compare with. */
-fun fleetNotices(before: Map<String, String>, now: Fleet): List<Notice> {
+/** The job of every machine that has one, to tell one job from the next one on the same machine. */
+fun fleetJobs(fleet: Fleet): Map<String, String> = fleet.machines.mapNotNull { m -> m.job?.let { m.id to it.id } }.toMap()
+
+/**
+ * The notices between the states that were seen before and the fleet now; nothing when there was nothing to compare with.
+ * A job that gave way to another between two readings has ended, even when the state of the machine reads the same.
+ */
+fun fleetNotices(before: Map<String, String>, now: Fleet, beforeJobs: Map<String, String> = emptyMap()): List<Notice> {
     if (before.isEmpty()) return emptyList()
     val current = fleetStates(now)
-    return now.machines.mapNotNull { m ->
-        val was = before[m.id] ?: return@mapNotNull null
+    return now.machines.flatMap { m ->
+        val was = before[m.id] ?: return@flatMap emptyList<Notice>()
         val after = current.getValue(m.id)
-        when {
-            was != after && after == "waiting_operator" -> Notice(m.id, m.name, NoticeKind.Waiting)
-            was != after && m.job == null && JobStates.active(was) -> Notice(m.id, m.name, NoticeKind.Ended)
-            else -> null
+        val replaced = m.job != null && beforeJobs[m.id] != null && beforeJobs[m.id] != m.job.id
+        buildList {
+            if (JobStates.active(was) && (replaced || (m.job == null && was != after))) add(Notice(m.id, m.name, NoticeKind.Ended))
+            if (after == "waiting_operator" && (was != after || replaced)) add(Notice(m.id, m.name, NoticeKind.Waiting))
         }
     }
 }

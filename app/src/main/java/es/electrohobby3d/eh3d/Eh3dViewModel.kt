@@ -108,6 +108,7 @@ import es.electrohobby3d.eh3d.model.workNotices
 import es.electrohobby3d.eh3d.model.workStates
 import es.electrohobby3d.eh3d.model.readingIsOld
 import es.electrohobby3d.eh3d.model.anyJobGoingOn
+import es.electrohobby3d.eh3d.model.fleetJobs
 import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.fleetStates
 import es.electrohobby3d.eh3d.model.resumeRefusal
@@ -344,7 +345,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var filterObscured by mutableStateOf(preferences.getBoolean(ObscuredTouchPolicy.SWITCH, ObscuredTouchPolicy.ENABLED_BY_DEFAULT)); private set
     /** Whether the phone's own lock is asked before Resume, Confirm and the orders to a Bambu printer (on by default; see [PhoneLock]). */
     var askPhoneLock by mutableStateOf(preferences.getBoolean(PhoneLock.SWITCH, PhoneLock.ASK_BY_DEFAULT)); private set
-    /** Whether the notices show the machine and what happened on the locked screen (on by default; off: only that a machine needs attention). */
+    /** Whether the notices show the machine and what happened on the locked screen (off by default: only that a machine needs attention). */
     var noticesOnLockScreen by mutableStateOf(preferences.getBoolean(Notifier.LOCK_SCREEN_SWITCH, Notifier.LOCK_SCREEN_BY_DEFAULT)); private set
     var message: String? by mutableStateOf(null); private set
 
@@ -382,6 +383,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private var streamsUp: Set<LiveKind> = emptySet()
     @Volatile private var serverChanged = false
     private var lastStates = emptyMap<String, String>()
+    private var lastJobs = emptyMap<String, String>()
 
     val page: Page get() = stack.last()
     val canOperate: Boolean get() = Roles.canOperate(login?.role.orEmpty())
@@ -531,7 +533,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         login = null; twoStep = TwoStepUi(); fleet = Fleet.EMPTY
         job = null; head = null; jobs = emptyList(); measure = null; quality = null; qualityLooked = false; spindle = null; spindleLooked = false; dollarAllowed = null; noHead = false
         notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList()
-        settingsView = null; settingsNotes = emptyMap(); lastStates = emptyMap(); lastWorkStates = emptyMap(); workStale = false; link = ServerLink(); positions = emptyMap(); laserObjects = LaserObjectsUi()
+        settingsView = null; settingsNotes = emptyMap(); lastStates = emptyMap(); lastJobs = emptyMap(); lastWorkStates = emptyMap(); workStale = false; link = ServerLink(); positions = emptyMap(); laserObjects = LaserObjectsUi()
         forgetNodeUpdates(); forgetRestart(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
     }
@@ -1195,7 +1197,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private fun headNote(node: String, change: (HeadUi) -> HeadUi) { if (login != null) headOutputs = headOutputs + (node to change(headOutputs[node] ?: HeadUi())) }
 
     private fun headStep(node: String, order: (suspend () -> Unit)?) {
-        headNote(node) { it.copy(loading = true, error = null) }
+        // the verdict of a check is of the head as it was: another order takes it off the screen
+        headNote(node) { it.copy(loading = true, error = null, check = if (order == null) it.check else null) }
         viewModelScope.launch {
             var problem: String? = null
             var read: HeadOutputs? = null
@@ -1265,7 +1268,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 if (out != null) out.use { api.downloadPrinterFile(machine, file.name, max, it) }
                 saved = out != null
             } catch (error: ApiException) {
-                if (error.unauthorized) signOutQuietly() else problem = errorText(error)
+                // a copy that could not be written is told as that, by the words below
+                if (error.unauthorized) signOutQuietly() else if (error.code != "local_write") problem = errorText(error)
             } catch (error: java.io.IOException) {
                 problem = null
             } finally {
@@ -1513,9 +1517,10 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {
-        if (!LiveListen.running) for (n in fleetNotices(lastStates, now)) Notifier.showNotice(getApplication(), n)
+        if (!LiveListen.running) for (n in fleetNotices(lastStates, now, lastJobs)) Notifier.showNotice(getApplication(), n)
         if (anyJobGoingOn(now)) LiveListen.start(getApplication())
         lastStates = fleetStates(now)
+        lastJobs = fleetJobs(now)
     }
 
     private var lastWorkStates: Map<String, String> = emptyMap()
@@ -1756,15 +1761,36 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun setSkip(machineId: String, skip: Int) { prepare = prepare.copy(skip = skip.coerceAtLeast(0)); if (prepare.gcode.isNotEmpty()) previewGcode(machineId) }
     fun setRestoreOutputs(value: Boolean) { prepare = prepare.copy(restoreOutputs = value) }
 
-    fun toggleToolOff(side: Side, tool: Int) {
+    fun toggleToolOff(machineId: String, side: Side, tool: Int) {
         val st = prepare.side(side)
         val off = Prepare.toggleOff(st.off, tool)
-        prepare = prepare.with(side, st.copy(off = off, startAt = if (tool in off && st.startAt == tool) null else st.startAt))
+        prepare = prepare.with(side, st.copy(off = off, startAt = if (tool in off && st.startAt == tool) null else st.startAt, trimmed = null, error = ""))
+        trimPlan(machineId, side)
     }
 
-    fun toggleStartAt(side: Side, tool: Int) {
+    fun toggleStartAt(machineId: String, side: Side, tool: Int) {
         val st = prepare.side(side)
-        prepare = prepare.with(side, st.copy(startAt = Prepare.toggleStartAt(st.startAt, tool, st.off)))
+        prepare = prepare.with(side, st.copy(startAt = Prepare.toggleStartAt(st.startAt, tool, st.off), trimmed = null, error = ""))
+        trimPlan(machineId, side)
+    }
+
+    /** Asks the server for the plan without the tools left out, so that what is read before sending is what will be done. */
+    private fun trimPlan(machineId: String, side: Side) {
+        val st = prepare.side(side)
+        val order = st.view?.let { Prepare.toolOrder(it) } ?: return
+        val skipped = sideSkipped(st)
+        if (skipped.isEmpty() || Prepare.nothingLeft(order, skipped)) return
+        val format = drillFormat
+        fun stillAsked() = format == drillFormat && Prepare.samePlanInput(st, prepare.side(side)) && sideSkipped(prepare.side(side)) == skipped
+        viewModelScope.launch {
+            try {
+                val view = api.preview(machineId, Prepare.fileBody(side, Prepare.jobName(st.fileName), st.text, st.tableText, skipped, format))
+                if (stillAsked()) prepare = prepare.with(side, prepare.side(side).copy(trimmed = view, error = ""))
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                if (stillAsked()) prepare = prepare.with(side, prepare.side(side).copy(trimmed = null, error = prepareError(error)))
+            }
+        }
     }
 
     private data class Picked(val name: String, val text: String)
@@ -1836,7 +1862,10 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         val format = drillFormat
         try {
             val view = api.preview(machineId, Prepare.fileBody(side, Prepare.jobName(st.fileName), st.text, st.tableText, emptyList(), format))
-            if (format == drillFormat && Prepare.samePlanInput(st, prepare.side(side))) prepare = prepare.with(side, prepare.side(side).copy(view = view, error = ""))
+            if (format == drillFormat && Prepare.samePlanInput(st, prepare.side(side))) {
+                prepare = prepare.with(side, prepare.side(side).copy(view = view, trimmed = null, error = ""))
+                trimPlan(machineId, side)
+            }
         } catch (error: ApiException) {
             if (error.unauthorized) signOutQuietly()
             if (format == drillFormat && Prepare.samePlanInput(st, prepare.side(side))) prepare = prepare.with(side, prepare.side(side).copy(view = null, error = prepareError(error)))

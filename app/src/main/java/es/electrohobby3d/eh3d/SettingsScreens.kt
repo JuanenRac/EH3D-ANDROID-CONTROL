@@ -208,6 +208,9 @@ private fun MachineSettingLine(s: MachineSetting) {
     }
 }
 
+/** Whether the controls of the settings are held: while the save of any of them is on its way. */
+fun settingsControlsBusy(saving: String?): Boolean = saving != null
+
 /** One setting: what it is, what the server holds now, what it was meant to be, when a change takes effect and the control to change it. */
 @Composable
 private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, notInCopy: Boolean, draft: String?, onDraft: (String?) -> Unit, ask: (Setting, Any?) -> Unit) {
@@ -218,7 +221,8 @@ private fun SettingCard(model: Eh3dViewModel, view: LoadedContract, s: Setting, 
     val editable = view.live && canWriteSetting(role, s, view.values)
     // what server.cfg already holds and the server does not run yet is what a change starts from
     val held = if (s.key in view.pending) view.pending[s.key] else current
-    val busy = model.settingsBusy == s.key
+    // one change at a time: while any setting is being saved, no other control sends one (it would be dropped)
+    val busy = settingsControlsBusy(model.settingsBusy)
     val serverSecret = s.key in view.secretKeys
     val keptBack = s.key in view.hiddenKeys
     val cut = s.key in view.truncatedKeys

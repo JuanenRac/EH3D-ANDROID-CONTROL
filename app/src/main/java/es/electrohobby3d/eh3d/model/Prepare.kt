@@ -21,6 +21,8 @@ enum class Side(val kind: String) { Drill("drill"), Route("route") }
 data class SideState(
     val fileName: String = "", val text: String = "", val tableName: String = "", val tableText: String = "",
     val view: JobView? = null, val off: Set<Int> = emptySet(), val startAt: Int? = null, val error: String = "",
+    /** The plan of the job without the tools that are left out; [view] stays whole for the list of tools. */
+    val trimmed: JobView? = null,
 ) {
     val hasFile: Boolean get() = text.isNotEmpty()
 }
@@ -83,6 +85,12 @@ object Prepare {
             out.putIfAbsent(tool, d * scale)
         }
         return out
+    }
+
+    /** The plan of what is going to be sent: the whole one, or the one without the tools left out, which is null until the server has answered. */
+    fun summaryView(st: SideState): JobView? {
+        val view = st.view ?: return null
+        return if (skipTools(toolOrder(view), st.off, st.startAt).isEmpty()) view else st.trimmed
     }
 
     /** The request that plans a drilling or routing job from the text of the files. */

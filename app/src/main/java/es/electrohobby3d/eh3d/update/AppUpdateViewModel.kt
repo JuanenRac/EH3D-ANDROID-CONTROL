@@ -42,7 +42,19 @@ sealed interface ServerUpdateState {
     data class Failed(val message: String) : ServerUpdateState
 }
 
+/**
+ * What is shown once the app is in front again after the installer of Android was opened: an app that was replaced does not come back, so an installer still
+ * "open" was closed without installing and the same version is offered again.
+ */
+fun afterInstaller(state: ServerUpdateState, offered: ServerApp?): ServerUpdateState =
+    if (state != ServerUpdateState.Installing) state else offered?.let { ServerUpdateState.Available(it) } ?: ServerUpdateState.Idle
+
+fun afterInstaller(state: AppUpdateState, offered: AvailableUpdate?): AppUpdateState =
+    if (state != AppUpdateState.Installing) state else offered?.let { AppUpdateState.Available(it) } ?: AppUpdateState.Idle
+
 class AppUpdateViewModel(application: Application) : AndroidViewModel(application) {
+    private var serverInstalling: ServerApp? = null
+    private var installing: AvailableUpdate? = null
     private val updater = GitHubReleaseUpdater(application.applicationContext)
     private val mutableState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     private val downloading = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -80,6 +92,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
                 is UpdateDownloadResult.Failed -> mutableServer.value = ServerUpdateState.Failed(result.message)
                 is UpdateDownloadResult.ReadyToInstall -> {
                     if (updater.canRequestPackageInstalls()) {
+                        serverInstalling = app
                         mutableServer.value = ServerUpdateState.Installing
                         updater.launchSystemInstaller(result.apk)
                     } else {
@@ -97,6 +110,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
 
     /** Back from the permission screen of Android with a version of the server waiting: checked again, then the installer. */
     fun resumeServerInstall() {
+        mutableServer.value = afterInstaller(mutableServer.value, serverInstalling)
         val waiting = mutableServer.value as? ServerUpdateState.InstallPermissionRequired ?: return
         if (!updater.canRequestPackageInstalls()) return
         val apk = updater.cachedServerApk(waiting.app)
@@ -104,6 +118,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
             mutableServer.value = ServerUpdateState.Failed(tr("La actualización descargada ya no está disponible o no es válida. Vuelve a comprobar si hay actualizaciones."))
             return
         }
+        serverInstalling = waiting.app
         mutableServer.value = ServerUpdateState.Installing
         updater.launchSystemInstaller(apk)
     }
@@ -133,6 +148,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
                 is UpdateDownloadResult.Failed -> mutableState.value = AppUpdateState.Failed(result.message)
                 is UpdateDownloadResult.ReadyToInstall -> {
                     if (updater.canRequestPackageInstalls()) {
+                        installing = update
                         mutableState.value = AppUpdateState.Installing
                         updater.launchSystemInstaller(result.apk)
                     } else {
@@ -151,6 +167,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
      * that screen was opened and is verified again here before launch.
      */
     fun resumeInstallAfterPermissionApproval() {
+        mutableState.value = afterInstaller(mutableState.value, installing)
         val permissionState = mutableState.value as? AppUpdateState.InstallPermissionRequired ?: return
         if (!updater.canRequestPackageInstalls()) return
         val apk = updater.cachedInstallableApk()
@@ -160,6 +177,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
             )
             return
         }
+        installing = permissionState.update
         mutableState.value = AppUpdateState.Installing
         updater.launchSystemInstaller(apk)
     }

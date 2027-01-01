@@ -49,6 +49,17 @@ class ApiClientTest {
 
     private fun ok(text: String = "{}") = { _: Seen -> 200 to text }
 
+    @Test fun `a copy that cannot be written is not told as a server that does not answer`() = withServer(ok("abc")) { origin, _ ->
+        val full = object : java.io.OutputStream() { override fun write(b: Int) { throw java.io.IOException("no space left") } }
+        val error = assertThrows(ApiException::class.java) { runBlocking { Eh3dApi(origin).downloadPrinterFile("m1", "a.3mf", 100, full) } }
+        assertEquals("local_write", error.code)
+    }
+
+    @Test fun `a file longer than announced keeps its own word`() = withServer(ok("abcdef")) { origin, _ ->
+        val error = assertThrows(ApiException::class.java) { runBlocking { Eh3dApi(origin).downloadPrinterFile("m1", "a.3mf", 2, java.io.ByteArrayOutputStream()) } }
+        assertEquals("download_too_big", error.code)
+    }
+
     @Test fun `the health call reads the version of the server`() = withServer(ok("""{"version":"1.2.3"}""")) { origin, seen ->
         assertEquals("1.2.3", runBlocking { Eh3dApi(origin).health() })
         assertEquals("GET", seen[0].method)
