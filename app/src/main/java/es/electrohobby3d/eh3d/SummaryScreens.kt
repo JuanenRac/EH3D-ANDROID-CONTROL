@@ -53,8 +53,8 @@ fun linkWord(state: LinkState): String = when (state) {
 }
 
 /** What the banner says when the link is not good; null when it is. The age of the last good answer is told whenever it is known. */
-fun linkBanner(link: ServerLink, state: LinkState): String? {
-    val age = link.ageS()?.let { formatDuration(it.toDouble()) }
+fun linkBanner(link: ServerLink, state: LinkState, nowMs: Long = 0): String? {
+    val age = link.ageS(nowMs)?.let { formatDuration(it.toDouble()) }
     return when (state) {
         LinkState.Connected -> null
         LinkState.Stale -> trf("Datos de hace %s: el servidor tarda en responder.", age ?: "?")
@@ -66,7 +66,7 @@ fun linkBanner(link: ServerLink, state: LinkState): String? {
 
 /** The facts of one view: what it does, how long it takes, how far the axes go and what looks wrong. */
 @Composable
-private fun SummaryFacts(view: JobView) {
+internal fun SummaryFacts(view: JobView) {
     val s = startSummary(view)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (view.name.isNotBlank()) Text(view.name, color = Forge.Text, style = MaterialTheme.typography.titleSmall)

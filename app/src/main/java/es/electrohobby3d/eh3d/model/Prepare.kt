@@ -65,15 +65,22 @@ object Prepare {
     /** Switching a tool off: if it was the tool to start at, the start is dropped. */
     fun toggleOff(off: Set<Int>, tool: Int): Set<Int> = if (tool in off) off - tool else off + tool
 
-    /** The diameters an Excellon file declares in its header (`T01C0.80`), by tool number; empty when it declares none. */
+    private val INCH_HEADER = Regex("""(?m)^\s*(INCH\b|M72\s*$)""")
+    private val METRIC_HEADER = Regex("""(?m)^\s*(METRIC\b|M71\s*$)""")
+
+    /** Whether the header of an Excellon file says in what unit it is written. */
+    fun drillUnitKnown(ncd: String): Boolean = ncd.take(20_000).let { INCH_HEADER.containsMatchIn(it) || METRIC_HEADER.containsMatchIn(it) }
+
+    /** The diameters an Excellon file declares in its header (`T01C0.80`), by tool number, in millimetres when it says that it is in inches; as written when it says no unit; empty when it declares none. */
     fun declaredDiameters(ncd: String): Map<Int, Double> {
+        val scale = if (INCH_HEADER.containsMatchIn(ncd.take(20_000))) 25.4 else 1.0
         val out = linkedMapOf<Int, Double>()
         val re = Regex("""(?m)^\s*T(\d+)\s*C(\d*\.?\d+)""")
         for (m in re.findAll(ncd.take(20_000))) {
             val d = m.groupValues[2].toDoubleOrNull() ?: continue
             // a tool number too big for an Int is a damaged file, not a reason to stop (toInt() raised)
             val tool = m.groupValues[1].toIntOrNull() ?: continue
-            out.putIfAbsent(tool, d)
+            out.putIfAbsent(tool, d * scale)
         }
         return out
     }
@@ -116,6 +123,12 @@ object Prepare {
 
     /** The number of lines of a program (counting blank and comment lines, as `skip` does). */
     fun lineCount(text: String): Int = if (text.isEmpty()) 0 else text.count { it == '\n' } + if (text.endsWith("\n")) 0 else 1
+
+    /** The start line once a file is picked: kept when there was no program yet (a resume that asks for its file), back to the first line when another program replaces one. */
+    fun lineAfterPick(before: String, line: Int): Int = if (before.isEmpty()) line else 0
+
+    /** The summaries that stay on the page: with the question before sending switched off, what it would have said is there. */
+    fun <T> summariesOnPage(confirmStart: Boolean, planned: List<T>): List<T> = if (confirmStart) emptyList() else planned
 
     /** The `skip` to go on with after a stop: the line the job says, never beyond the program. */
     fun resumeSkip(line: Int, total: Int): Int = line.coerceIn(0, total.coerceAtLeast(0))

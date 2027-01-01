@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **A machine held by an interlock keeps its emergency stop** (as in the iPhone app): the server latches it before it talks to the machine, so it may still be moving. Not compiled or tried on a phone or a machine yet.
+- **More fixes of the iPhone app, ported (not compiled or tried on a phone yet):** the link is called old 15 seconds after the last good answer even when nothing has failed; drill diameters of a file in inches are shown in millimetres, and without a unit when the file declares none; another program starts from its first line; with the question before sending switched off, the summary of the job is on the page; a measure, an inspection or a spindle reading that arrives late is shown only on the page that asked for it; a pause with no answer says that it may have arrived.
+- **Nothing of a server stays on screen after the session ends**, also when it expires. The warnings of a stop are cleared on signing in to another server, and a stop kept from an ended session is only sent again to its own server.
+- **TalkBack announces how a stop ended**, and the window is secure while the secret or the recovery codes of the second step are shown.
 - **The shared case of the unit of a drill file expects the sentence of the server** (nothing changes in the app).
 - **Old data is told as old (this and the following fixes are tested only as rules; not tried on a phone, a server, a printer or a machine):** a head node that stops answering has its readings told with their age and never says that the guard is closed; a camera whose pictures stop says for how long.
 - **A server error no longer removes the machines of the plugins:** only an answer that says there is nothing (403, 404, 501) empties their lists; after any other one the known list stays, said to be the previous one.

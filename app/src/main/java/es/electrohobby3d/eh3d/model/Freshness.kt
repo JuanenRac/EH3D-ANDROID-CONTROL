@@ -8,6 +8,8 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d.model
 
+/** Seconds without a good answer after which the data is old even though nothing has failed. */
+const val QUIET_STALE_S = 15L
 /** Seconds without a new picture after which the camera is said to be stopped. */
 const val VIDEO_STALL_S = 3L
 /** Seconds after which a reading of the head is no longer told as current. */

@@ -111,7 +111,7 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
         }
         MachineSafety.facts(w).forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
         if (MachineSafety.stopOnlyWithAll(model.canOperate, w)) Text(tr("Su usuario no puede cancelar el trabajo de esta máquina: use PARAR TODAS LAS MÁQUINAS."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
-        if (MachineSafety.canStop(model.canOperate, w, w.id in model.stopUnconfirmed)) {
+        if (MachineSafety.canStop(model.canOperate, w)) {
             Button({ model.emergencyStopWork(w) }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARADA DE EMERGENCIA")) }
         }
         if (MachineSafety.canRelease(model.canAdmin, w)) {

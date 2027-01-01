@@ -116,10 +116,10 @@ object MachineSafety {
 
     /**
      * Whether the emergency stop is offered, with no confirmation: any login may use the stop route of a plugin, as the server says; a machine whose plugin has no such route is stopped by cancelling
-     * its job, which the server only takes from an operator. A machine held by an interlock is not offered one, unless the last stop of it was not confirmed ([unconfirmed]): it may still be moving.
+     * its job, which the server only takes from an operator. A machine held by an interlock keeps its stop: the server latches before it talks to the machine, so it may still be moving.
      */
-    fun canStop(operator: Boolean, machine: WorkMachine, unconfirmed: Boolean = false): Boolean =
-        (machine.interlocks.isEmpty() || unconfirmed) && (stopRoute(machine.plugin) != null || (operator && machine.job.isNotEmpty()))
+    fun canStop(operator: Boolean, machine: WorkMachine): Boolean =
+        stopRoute(machine.plugin) != null || (operator && machine.job.isNotEmpty())
 
     /** Whether to send a person who may not cancel to the stop of every machine: a job runs on a machine with no stop route of its own. */
     fun stopOnlyWithAll(operator: Boolean, machine: WorkMachine): Boolean = !operator && stopRoute(machine.plugin) == null && machine.job.isNotEmpty()

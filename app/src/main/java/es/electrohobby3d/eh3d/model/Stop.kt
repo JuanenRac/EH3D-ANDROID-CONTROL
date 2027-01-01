@@ -114,7 +114,8 @@ fun followStops(notes: List<StopNote>, fleet: Fleet, askedMs: Long, nowMs: Long,
 }
 
 /** A stop that the server refused because the session had ended (401), kept in memory only until the person signs in again. */
-data class PendingStop(val machineId: String, val atMs: Long)
+data class PendingStop(val machineId: String, val atMs: Long, val origin: String = "")
 
-/** The stops to send again after signing in: only those no older than [maxAgeMs], so a late sign-in never stops a job that was started afterwards. */
-fun stopsToResend(pending: List<PendingStop>, nowMs: Long, maxAgeMs: Long = 120_000): List<String> = pending.filter { nowMs - it.atMs in 0..maxAgeMs }.map { it.machineId }.distinct()
+/** The stops to send again after signing in: only those of the same server and no older than [maxAgeMs], so a late sign-in never stops a job that was started afterwards, nor a machine of another server. */
+fun stopsToResend(pending: List<PendingStop>, nowMs: Long, maxAgeMs: Long = 120_000, origin: String = ""): List<String> =
+    pending.filter { it.origin == origin && nowMs - it.atMs in 0..maxAgeMs }.map { it.machineId }.distinct()

@@ -212,7 +212,7 @@ class SimulatedServerTest {
         val held = runBlocking { phone.api.workMachines() }.first { it.id == "l1" }
         assertEquals(listOf(Interlock.EstopLatched), held.interlocks)
         assertTrue(held.latched)
-        assertFalse("a held machine is released, not stopped again", MachineSafety.canStop(true, held))
+        assertTrue("a held machine may be stopped again", MachineSafety.canStop(true, held))
         assertTrue(MachineSafety.canRelease(true, held))
         assertFalse(MachineSafety.canRelease(false, held))
     }

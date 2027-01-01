@@ -6,8 +6,13 @@
 package es.electrohobby3d.eh3d
 
 import es.electrohobby3d.eh3d.model.BambuOrders
+import es.electrohobby3d.eh3d.model.LinkState
 import es.electrohobby3d.eh3d.model.NoticeKind
 import es.electrohobby3d.eh3d.model.OrderGate
+import es.electrohobby3d.eh3d.model.PendingStop
+import es.electrohobby3d.eh3d.model.Prepare
+import es.electrohobby3d.eh3d.model.ServerLink
+import es.electrohobby3d.eh3d.model.stopsToResend
 import es.electrohobby3d.eh3d.model.WorkJob
 import es.electrohobby3d.eh3d.model.parseWorkMachines
 import es.electrohobby3d.eh3d.model.pluginListGone
@@ -69,6 +74,37 @@ class LiveDataTest {
         assertNotNull(stopFailureLine("CNC", 200, false, "bad_json"))
         assertNull(stopFailureLine("CNC", 409, false, "x"))
         assertTrue(slowStopText("CNC").contains("CNC"))
+    }
+
+    @Test fun aLinkWithNoFailureIsStaleOnceItsLastAnswerIsOld() {
+        val link = ServerLink().succeeded(1_000)
+        assertEquals(LinkState.Connected, link.state(nowMs = 5_000))
+        assertEquals(LinkState.Stale, link.state(nowMs = 3_601_000))
+        assertEquals(3_600L, link.ageS(3_601_000))
+    }
+
+    @Test fun theDiametersOfAFileInInchesAreToldInMillimetres() {
+        val inch = "M48\nINCH,TZ\nT1C0.0315\n%\n"
+        assertEquals(0.80, Prepare.declaredDiameters(inch).getValue(1), 0.001)
+        assertTrue(Prepare.drillUnitKnown(inch))
+        assertEquals(0.8, Prepare.declaredDiameters("M48\nMETRIC\nT1C0.8\n%\n").getValue(1), 1e-9)
+        assertFalse(Prepare.drillUnitKnown("T01C0.80\n%\n"))
+    }
+
+    @Test fun anotherProgramStartsFromItsFirstLine() {
+        assertEquals(0, Prepare.lineAfterPick("G0 X0", 500))
+        assertEquals(500, Prepare.lineAfterPick("", 500))
+    }
+
+    @Test fun theSummaryStaysOnThePageWhenItIsNotAskedBeforeSending() {
+        assertEquals(listOf("plan"), Prepare.summariesOnPage(false, listOf("plan")))
+        assertTrue(Prepare.summariesOnPage(true, listOf("plan")).isEmpty())
+    }
+
+    @Test fun aKeptStopIsOnlySentAgainToItsOwnServer() {
+        val kept = listOf(PendingStop("m1", 1_000, "https://a"))
+        assertEquals(listOf("m1"), stopsToResend(kept, 2_000, origin = "https://a"))
+        assertEquals(emptyList<String>(), stopsToResend(kept, 2_000, origin = "https://b"))
     }
 
     @Test fun aPrinterThatWasNotRestartedIsSaid() {
