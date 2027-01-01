@@ -8,6 +8,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d.model
 
+import es.electrohobby3d.eh3d.tr
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -82,6 +83,32 @@ data class HeadOutputs(val actuators: List<HeadActuator>, val dispenserConfigure
 /** What follows an actuator that the head switched off by itself because its time ran out. */
 fun timedOutMark(timedOut: Boolean): String = if (timedOut) " ⏱" else ""
 
+/** The phase of the dispenser of a head in words; a word that is not of the contract is shown as the head said it. */
+fun dispenserPhaseText(phase: String): String = when (phase) {
+    "idle" -> tr("en reposo")
+    "pulsing" -> tr("dosificando")
+    "retracting" -> tr("retrayendo")
+    "priming" -> tr("cebando")
+    else -> phase
+}
+
+/** What did not pass in the check of a head, or why it did not run, in words with the code of the node after them; what is not of the contract is shown as the head said it. */
+fun headFailureText(code: String): String {
+    val words = when (code) {
+        "HEAD-T01" -> tr("el sensor en reposo lee un valor erróneo")
+        "HEAD-T02" -> tr("la válvula no hace suficiente vacío")
+        "HEAD-T03" -> tr("el vacío no cae al cerrar la válvula")
+        "HEAD-T04" -> tr("hay una pieza bajo la boquilla")
+        "HEAD-T05" -> tr("las luces no obedecen")
+        "safe_state" -> return tr("el cabezal está en estado seguro")
+        "busy" -> return tr("una boquilla está ocupada")
+        "fault" -> return tr("una boquilla está en fallo")
+        "stopped" -> return tr("una parada la cortó a medias")
+        else -> return code
+    }
+    return "$words ($code)"
+}
+
 /** How many files of a printer the list does not show. */
 fun skippedMark(skipped: Long): String = "⚠ +$skipped"
 
@@ -115,7 +142,9 @@ fun parseHeadCheck(text: String): HeadCheck? {
     val check = runCatching { JSONObject(text).optJSONObject("selftest") }.getOrNull() ?: return null
     val ok = check.opt("ok") as? Boolean ?: return null
     val ran = check.opt("ran") == true
-    val failed = check.optJSONArray("checks")?.objects().orEmpty().filter { it.opt("ok") != true }.map { it.words("code") }.filter { it.isNotEmpty() }
+    val nozzles = check.optJSONArray("checks")?.objects().orEmpty().filter { it.opt("ok") != true }.map { it.words("code") }.filter { it.isNotEmpty() }
+    // the lights are not one of the nozzles: their code comes apart
+    val failed = nozzles + listOf(check.words("lights_code")).filter { check.opt("lights_ok") == false && it.isNotEmpty() && it != "none" }
     val passed = ok && ran && failed.isEmpty()
     return HeadCheck(passed, if (passed || failed.isNotEmpty()) failed else listOf(check.words("why")).filter { it.isNotEmpty() })
 }

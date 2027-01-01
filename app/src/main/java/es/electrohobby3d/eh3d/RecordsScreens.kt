@@ -44,6 +44,8 @@ import es.electrohobby3d.eh3d.model.PrinterFile
 import es.electrohobby3d.eh3d.model.Revision
 import es.electrohobby3d.eh3d.model.SharedProject
 import es.electrohobby3d.eh3d.model.WorkMachine
+import es.electrohobby3d.eh3d.model.dispenserPhaseText
+import es.electrohobby3d.eh3d.model.headFailureText
 import es.electrohobby3d.eh3d.model.mayWithdraw
 import es.electrohobby3d.eh3d.model.safeFileName
 import es.electrohobby3d.eh3d.model.skippedMark
@@ -197,7 +199,7 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
     Text(tr("Encender pide su contraseña cada vez y que el servidor lo permita; parar y apagar se envían al instante."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
     state.error?.let { Text(it, color = Forge.Orange, style = MaterialTheme.typography.bodySmall) }
     state.outputs?.let { outputs ->
-        Text(trf("Dosificador: %s", if (outputs.dispenserConfigured) outputs.dispenserPhase else tr("sin configurar")), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
+        Text(trf("Dosificador: %s", if (outputs.dispenserConfigured) dispenserPhaseText(outputs.dispenserPhase) else tr("sin configurar")), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
         outputs.actuators.filter { it.configured }.forEach { Text(trf("Actuador %d: %d %%", it.id, it.percent) + timedOutMark(it.timedOut), color = if (it.percent > 0 || it.timedOut) Forge.Orange else Forge.Text, style = MaterialTheme.typography.bodySmall) }
     }
     OutlinedButton({ model.headDispenserStop(n.id) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Parar el dosificador")) }
@@ -216,7 +218,7 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
     OutlinedButton({ asked = HeadAsk.Check }, enabled = mayOrder) { Text(tr("Comprobar el cabezal")) }
     state.check?.let { check ->
         if (check.passed) Text(tr("Comprobación del cabezal superada."), color = Forge.Green, style = MaterialTheme.typography.bodySmall)
-        else Text(trf("Comprobación del cabezal no superada: %s", check.failed.joinToString(", ")), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
+        else Text(trf("Comprobación del cabezal no superada: %s", check.failed.joinToString(", ") { headFailureText(it) }), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
     }
     OutlinedButton({ model.headRead(n.id) }, enabled = !state.loading) { Text(tr("Leer otra vez")) }
 
