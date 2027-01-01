@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **The quality verdict says when it was made**, and a check that fails no longer leaves the verdict of an earlier one on screen. Not compiled or tried on a phone or a server yet.
 - **The documents describe the app again:** the eight README files count the settings of the server as the copy of its contract has them (185 keys in 18 groups) and say that the faster notices exist and are off by default; the manifest no longer says that the phone confirms the step of a job, and the platform notes no longer say that the server cannot move a machine by hand. A test compares the counts with the contract. Not compiled or run yet.
 - **The dispenser of a head and what its check did not pass are told in words,** in the eight languages, with the code of the node after them; lights that do not obey are now named (`HEAD-T05`) instead of only "failed". Not compiled or tried on a phone or a head yet.
 - **Two jobs of a machine that follow each other between two readings are both told:** the end of the first one is notified. Not compiled or tried on a phone yet.

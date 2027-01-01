@@ -305,6 +305,11 @@ class ModelEdgesTest {
         assertEquals("", rpmQualityPhrase("something new"))
     }
 
+    @Test fun `a check keeps when it was made and says nothing of it when the server does not`() {
+        assertEquals(1767225600L, parseQuality("""{"verdict":"ok","at":1767225600}""").at)
+        assertEquals(0L, parseQuality("""{"verdict":"ok"}""").at)
+    }
+
     @Test fun `a check without findings or holes is unknown and an empty one has no channel`() {
         val q = parseQuality("{}")
         assertEquals("unknown", q.verdict)
