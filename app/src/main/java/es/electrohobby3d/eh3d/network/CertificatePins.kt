@@ -18,12 +18,17 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
+/** A new key of [host] in a chain the system trusts, waiting for the person to accept it. */
+data class RenewedCertificate(val host: String, val pin: String)
+
 /** What is decided about the chain of certificates a secure server shows (the same rules as the iPhone app's `PinStore.decide`). */
 sealed interface PinDecision {
     /** The chain holds a key already pinned for this server. */
     data object Trusted : PinDecision
     /** Nothing is pinned yet and the system already trusts the chain: this pin is kept for next time. */
     data class FirstUse(val pin: String) : PinDecision
+    /** The key changed, the server was already seen with a certificate the system trusts and the system trusts the new one: refused until the person accepts it, with no pairing again. */
+    data class Renewed(val pin: String) : PinDecision
     /** A pin exists and nothing in the chain matches it: the connection is refused and the person told. */
     data object Mismatch : PinDecision
     /** Nothing is pinned and the system does not trust the chain either (a private authority): refused until that key is paired. */
@@ -36,6 +41,16 @@ sealed interface PinDecision {
  */
 class PinStore(private val get: (String) -> String?, private val put: (String, String) -> Unit, private val remove: (String) -> Unit) {
     private fun key(host: String) = "pin_" + host.lowercase()
+    private fun publicKey(host: String) = "pinpublic_" + host.lowercase()
+
+    /** Whether a kept key of [host] has been seen in a chain the system trusts: only then is a renewed certificate accepted. */
+    fun isPublic(host: String): Boolean = get(publicKey(host)) != null
+
+    /** Records what [isPublic] answers. */
+    fun markPublic(host: String) = put(publicKey(host), "1")
+
+    /** The next certificate of [host] is judged by its kept keys only, until one is seen again in a chain the system trusts. */
+    fun unmarkPublic(host: String) = remove(publicKey(host))
 
     fun pins(host: String): List<String> = get(key(host)).orEmpty().split(',').filter { it.isNotEmpty() }
 
@@ -46,7 +61,17 @@ class PinStore(private val get: (String) -> String?, private val put: (String, S
         put(key(host), list.takeLast(4).joinToString(","))
     }
 
-    fun clear(host: String) = remove(key(host))
+    fun clear(host: String) { remove(key(host)); unmarkPublic(host) }
+
+    /** Whether [decision] lets the connection go on, keeping what has to be kept. A renewed certificate does not: nothing of it is kept until a person accepts it ([accept]). */
+    fun take(host: String, decision: PinDecision, systemTrusts: Boolean): Boolean = when (decision) {
+        PinDecision.Trusted -> { if (systemTrusts) markPublic(host); true }
+        is PinDecision.FirstUse -> { add(decision.pin, host); markPublic(host); true }
+        is PinDecision.Renewed, PinDecision.Mismatch, is PinDecision.UnknownAuthority -> false
+    }
+
+    /** The person accepted the new certificate that was shown: its key is kept too. */
+    fun accept(shown: RenewedCertificate) = add(shown.pin, shown.host)
 
     /**
      * Decides about a chain: [chainPins] are the pins of every certificate the server showed, the leaf first; [systemTrusts] is the answer of the system's own check; [verifiedPins] are the
@@ -54,8 +79,11 @@ class PinStore(private val get: (String) -> String?, private val put: (String, S
      */
     fun decide(host: String, chainPins: List<String>, systemTrusts: Boolean, verifiedPins: List<String>? = null): PinDecision {
         val kept = pins(host)
-        if (kept.isNotEmpty()) return if (usable(chainPins, systemTrusts, verifiedPins).any { it in kept }) PinDecision.Trusted else PinDecision.Mismatch
+        val matches = usable(chainPins, systemTrusts, verifiedPins).any { it in kept }
+        if (matches) return PinDecision.Trusted
         val first = chainPins.firstOrNull() ?: return PinDecision.Mismatch
+        // a chain the system does not trust (self-signed, private authority) never replaces a kept key, and neither does a public one for a server never seen with such a chain
+        if (kept.isNotEmpty()) return if (systemTrusts && isPublic(host)) PinDecision.Renewed(chainPins.getOrNull(1) ?: first) else PinDecision.Mismatch
         // a public chain pins the issuer of the leaf (not the root, which signs for everybody); a private one pins the installation's own authority, the top of what the server shows
         return if (systemTrusts) PinDecision.FirstUse(chainPins.getOrNull(1) ?: first)
         else PinDecision.UnknownAuthority(chainPins.last())
@@ -90,7 +118,8 @@ class PinStore(private val get: (String) -> String?, private val put: (String, S
 
 /**
  * The trust of the app in the certificate of its server: the system's own authorities (never the ones a person installed on the phone), plus the pin of the key kept the first time for each
- * server; a chain that the system does not trust is accepted only when it leads to a key already paired for that server. The host name is still checked by HttpsURLConnection.
+ * server; a chain that the system does not trust is accepted only when it leads to a key already paired for that server; a new key in a chain the system trusts, for a server
+ * already seen with such a chain (a renewed public certificate), is refused until the person accepts it. The host name is still checked by HttpsURLConnection.
  */
 object ServerTrust {
     /** The switch of the pinning (on by default): off, a secure connection is judged by the authorities of the system only and no key of a server is kept. */
@@ -99,6 +128,10 @@ object ServerTrust {
 
     @Volatile private var store: PinStore? = null
     @Volatile private var mismatchHost: String? = null
+    @Volatile private var unpairedHost: String? = null
+    @Volatile private var renewed: RenewedCertificate? = null
+    /** Told of a new certificate that waits for the person; called from the thread of the connection. */
+    @Volatile var onRenewed: ((RenewedCertificate) -> Unit)? = null
     @Volatile var pinning: Boolean = PIN_BY_DEFAULT
         private set
     @Volatile private var keep: (Boolean) -> Unit = {}
@@ -119,6 +152,8 @@ object ServerTrust {
         val (named, pin) = PinStore.parseQr(qrText) ?: return false
         if (host.isBlank() || (named != null && !named.equals(host, ignoreCase = true))) return false
         pins.add(pin, host)
+        // a key paired by hand is the only one accepted until it has been seen in a chain the system trusts
+        pins.unmarkPublic(host)
         return pins.pins(host).contains(pin)
     }
 
@@ -130,6 +165,18 @@ object ServerTrust {
 
     /** True once after a connection was refused because the certificate did not match the pin (or came from an authority nobody paired). */
     fun takeMismatch(): Boolean { val had = mismatchHost != null; mismatchHost = null; return had }
+
+    /** True once after a connection was refused because nobody paired the authority of its certificate and nothing was kept for that server: it has to be paired, nothing changed. */
+    fun takeUnpaired(): Boolean { val had = unpairedHost != null; unpairedHost = null; return had }
+
+    /** The person accepted [shown]: true when it is still the certificate that waits, and its key is kept. */
+    fun acceptRenewed(shown: RenewedCertificate): Boolean {
+        val pins = store ?: return false
+        if (shown != renewed) return false
+        pins.accept(shown)
+        renewed = null
+        return true
+    }
 
     /** Gives a secure [connection] to [host] the pinned trust; a plain one is left as it is (the app only lets plain HTTP go to a private address). */
     fun prepare(connection: HttpURLConnection, host: String) {
@@ -167,10 +214,13 @@ object ServerTrust {
                         if (leadsTo(chain, authType, certificate)) { verified = listOf(hashes[index]); break }
                     }
                 }
-                when (val decision = pins.decide(host, hashes, systemTrusts, verified)) {
-                    PinDecision.Trusted -> Unit
-                    is PinDecision.FirstUse -> pins.add(decision.pin, host)
-                    PinDecision.Mismatch, is PinDecision.UnknownAuthority -> { mismatchHost = host; throw CertificateException("the certificate of the server is not the one paired") }
+                val decision = pins.decide(host, hashes, systemTrusts, verified)
+                if (!pins.take(host, decision, systemTrusts)) {
+                    mismatchHost = null
+                    unpairedHost = null
+                    if (decision is PinDecision.UnknownAuthority) unpairedHost = host else mismatchHost = host
+                    if (decision is PinDecision.Renewed) RenewedCertificate(host, decision.pin).let { renewed = it; onRenewed?.invoke(it) }
+                    throw CertificateException("the certificate of the server is not the one paired")
                 }
             }
         }

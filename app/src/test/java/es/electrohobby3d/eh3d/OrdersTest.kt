@@ -61,6 +61,8 @@ class OrdersTest {
 
     @Test fun `a refused program keeps the line and the reason of the server`() {
         assertTrue(keepsDetail("bad_gcode"))
+        assertTrue(keepsDetail("keepout_crossed"))
+        assertTrue(keepsDetail("keepout_unchecked"))
         assertFalse(keepsDetail("machine_busy"))
         assertEquals("No (line 3: a canned cycle)", withDetail("No", "bad_gcode", " line 3: a canned cycle "))
         assertEquals("No", withDetail("No", "bad_gcode", "bad_gcode"))

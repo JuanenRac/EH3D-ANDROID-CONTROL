@@ -14,6 +14,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -279,6 +280,8 @@ fun AttachmentsPage(model: Eh3dViewModel) {
         if (name != null && files.takeChooser()) place.launch(name)
     }
     val shown = files.shown
+    // the Back of the phone closes the file that is shown before it leaves the page
+    BackHandler(enabled = shown != null) { files.closeShown() }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             TextButton({ if (shown != null) files.closeShown() else model.back() }) { Text("‹ " + tr("Volver")) }

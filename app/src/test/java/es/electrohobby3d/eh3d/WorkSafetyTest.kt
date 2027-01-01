@@ -105,8 +105,16 @@ class WorkSafetyTest {
         assertTrue(MachineSafety.stopOnlyWithAll(false, machine("pcb", job = "w-2")))
         assertFalse(MachineSafety.stopOnlyWithAll(true, machine("pcb", job = "w-2")))
         assertFalse(MachineSafety.stopOnlyWithAll(false, machine("laser", job = "w-1")))
-        assertTrue("a stop that nothing confirmed keeps its button", MachineSafety.canStop(false, machine("printer3d", """{"latched":true}"""), unconfirmed = true))
-        assertFalse("a held machine is released, not stopped", MachineSafety.canStop(true, machine("printer3d", """{"latched":true}""")))
+    }
+
+    @Test fun `a machine held by an interlock keeps its emergency stop`() {
+        for (plugin in listOf("cnc", "laser", "printer3d")) for (detail in listOf("""{"latched":true}""", """{"estop_latched":true}""", """{"alarm":true}""")) {
+            val held = machine(plugin, detail)
+            assertTrue("the interlock is read: $plugin $detail", held.latched)
+            assertTrue("a held machine may still be moving: $plugin $detail", MachineSafety.canStop(true, held))
+            assertTrue("a viewer too: $plugin $detail", MachineSafety.canStop(false, held))
+        }
+        assertTrue("the job of a held machine can still be cancelled", MachineSafety.canStop(true, machine("pcb", """{"alarm":true}""", job = "w-2")))
     }
 
     @Test fun `the release is for an administrator and only for a held machine whose plugin latches`() {

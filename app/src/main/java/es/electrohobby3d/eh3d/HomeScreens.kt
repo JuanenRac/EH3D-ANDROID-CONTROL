@@ -45,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import es.electrohobby3d.eh3d.model.FleetMachine
 import es.electrohobby3d.eh3d.model.LinkState
@@ -67,7 +71,8 @@ fun AppFrame(model: Eh3dViewModel) {
         LinkBanner(model)
         model.stopLost.forEach { (machine, text) ->
             Row(Modifier.fillMaxWidth().background(Forge.Danger.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(text, Modifier.weight(1f), color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
+                // TalkBack reads how a stop ended as soon as it is there
+                Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive }, color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
                 TextButton({ model.dismissStopLost(machine) }) { Text(tr("Cerrar")) }
             }
         }
@@ -75,7 +80,7 @@ fun AppFrame(model: Eh3dViewModel) {
         model.stopNotes.forEach { note ->
             val color = when (note.outcome) { StopOutcome.Confirmed -> Forge.Green; StopOutcome.StillWorking -> Forge.Danger; StopOutcome.Sent -> Forge.Orange; StopOutcome.Idle -> Forge.Dim }
             Row(Modifier.fillMaxWidth().background(color.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stopNoteText(note), Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodySmall)
+                Text(stopNoteText(note), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, color = color, style = MaterialTheme.typography.bodySmall)
                 TextButton({ model.dismissStopNote(note.machineId) }) { Text(tr("Cerrar")) }
             }
         }
@@ -117,7 +122,7 @@ fun AppFrame(model: Eh3dViewModel) {
 @Composable
 fun LinkBanner(model: Eh3dViewModel) {
     val state = model.linkState
-    val text = linkBanner(model.link, state) ?: return
+    val text = linkBanner(model.link, state, model.nowMs) ?: return
     val color = if (state == LinkState.Stale) Forge.Orange else Forge.Danger
     Row(Modifier.fillMaxWidth().background(color.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodySmall)
@@ -154,8 +159,10 @@ fun HomePage(model: Eh3dViewModel) {
         if (fleet.machines.isNotEmpty() || model.workMachines.isNotEmpty()) item {
             Button({ askAll = true }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARAR TODAS LAS MÁQUINAS")) }
         }
+        model.restartWaiting?.let { waiting -> item { RestartWaitingCard(model, waiting) } }
         if (fleet.machines.isEmpty()) item { Card { Text(if (model.offline) tr("Sin conexión con el servidor.") else tr("El servidor no tiene máquinas todavía. Se añaden desde EH3D-STUDIO."), color = Forge.Dim) } }
         items(fleet.machines, key = { it.id }) { m -> MachineCard(m) { model.open(Page.Machine(m.id)) } }
+        if (model.workStale) item { Text(tr("El servidor no ha dado la lista de estas máquinas: se muestra la anterior."), color = Forge.Orange, style = MaterialTheme.typography.bodyMedium) }
         if (model.workMachines.isNotEmpty()) {
             item { Title(tr("Otras máquinas")) }
             items(model.workMachines, key = { "work-" + it.id }) { w -> WorkMachineCard(w, model) }
@@ -232,8 +239,14 @@ fun StopAllResult(model: Eh3dViewModel) {
     if (report == null && !model.stopAllFailed) return
     val bad = model.stopAllFailed || report?.needsAttention == true
     Column(Modifier.fillMaxWidth().background((if (bad) Forge.Danger else Forge.Green).copy(alpha = 0.2f)).heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
-        Text(tr("Resultado de la parada de todas"), color = Forge.Text, style = MaterialTheme.typography.titleSmall)
-        if (model.stopAllFailed) Text(tr("El servidor no ha dado el resultado de la parada de todas. Se ha pedido la parada máquina por máquina y nada está confirmado: mire cada máquina y use su parada física."), color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
+        // TalkBack reads the title and how each machine ended as soon as the report is there
+        val spoken = (listOf(tr("Resultado de la parada de todas")) + report?.machines.orEmpty().map { "${it.name}: ${stopWord(it)}" }).joinToString(". ")
+        Text(tr("Resultado de la parada de todas"), Modifier.semantics { liveRegion = LiveRegionMode.Assertive; contentDescription = spoken }, color = Forge.Text, style = MaterialTheme.typography.titleSmall)
+        if (model.stopAllFailed) Text(
+            if (model.stopAllAskedEach) tr("El servidor no ha dado el resultado de la parada de todas. Se ha pedido la parada máquina por máquina y nada está confirmado: mire cada máquina y use su parada física.")
+            else tr("La parada de todas NO ha dado resultado y la app no conocía ninguna máquina: no se ha podido pedir ninguna parada. Use la parada física de cada máquina."),
+            color = Forge.Danger, style = MaterialTheme.typography.bodyMedium,
+        )
         if (report != null) {
             if (report.machines.isEmpty()) Text(tr("El servidor no tiene ninguna máquina que pueda parar."), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
             report.machines.forEach { m ->

@@ -26,6 +26,18 @@ class ServerEndpointTest {
         assertNull(ServerEndpoint.fromHostAndPort("192.168.0.80", "70000"))
     }
 
+    @Test fun aPortWrittenWithTheAddressIsNeverReplacedInSilence() {
+        assertNull(ServerEndpoint.fromHostAndPort("192.168.0.80:8080", "18200"))
+        assertNull(ServerEndpoint.fromHostAndPort("https://eh3d.example:9443", "8443"))
+        assertNull(ServerEndpoint.fromHostAndPort("192.168.0.80:abc", "18200"))
+        assertEquals("http://192.168.0.80:18200", ServerEndpoint.fromHostAndPort("192.168.0.80:18200", "18200")?.origin)
+    }
+
+    @Test fun aBracketedIpv6AddressKeepsItsColons() {
+        assertEquals("https://[fe80::1]:8443", ServerEndpoint.fromHostAndPort("https://[fe80::1]", "8443")?.origin)
+        assertNull(ServerEndpoint.fromHostAndPort("https://[fe80::1]:9443", "8443"))
+    }
+
     // A host name that merely starts like a private address must never receive a password in clear text.
     @Test fun aHostNameThatLooksPrivateIsNotPrivate() {
         for (host in listOf("10.attacker.example", "192.168.evil.com", "172.16.0.1.example.com", "10.0.0.1.nip.io", "127.0.0.1.evil.net")) {

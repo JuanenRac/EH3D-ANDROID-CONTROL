@@ -16,6 +16,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import es.electrohobby3d.eh3d.model.fleetJobs
 import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.fleetStates
 import es.electrohobby3d.eh3d.model.ConnectionSettings
@@ -36,7 +37,7 @@ object FleetWatch {
 
     fun cancel(context: Context) {
         runCatching { WorkManager.getInstance(context).cancelUniqueWork(NAME) }
-        runCatching { context.getSharedPreferences("eh3d-control", Context.MODE_PRIVATE).edit().remove("watch_states").apply() }
+        runCatching { context.getSharedPreferences("eh3d-control", Context.MODE_PRIVATE).edit().remove("watch_states").remove("watch_jobs").apply() }
     }
 }
 
@@ -53,10 +54,16 @@ class FleetWatchWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val saved = JSONObject(preferences.getString("watch_states", "{}").orEmpty())
             saved.keys().asSequence().associateWith { saved.getString(it) }
         }.getOrDefault(emptyMap())
-        for (notice in fleetNotices(before, fleet)) Notifier.showNotice(applicationContext, notice)
+        val beforeJobs = runCatching {
+            val saved = JSONObject(preferences.getString("watch_jobs", "{}").orEmpty())
+            saved.keys().asSequence().associateWith { saved.getString(it) }
+        }.getOrDefault(emptyMap())
+        for (notice in fleetNotices(before, fleet, beforeJobs)) Notifier.showNotice(applicationContext, notice)
         val now = JSONObject()
         fleetStates(fleet).forEach { (id, state) -> now.put(id, state) }
-        preferences.edit().putString("watch_states", now.toString()).apply()
+        val jobs = JSONObject()
+        fleetJobs(fleet).forEach { (id, job) -> jobs.put(id, job) }
+        preferences.edit().putString("watch_states", now.toString()).putString("watch_jobs", jobs.toString()).apply()
         return Result.success()
     }
 }

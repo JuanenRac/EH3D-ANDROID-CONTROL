@@ -21,6 +21,9 @@ import es.electrohobby3d.eh3d.model.WorkChecks
 import es.electrohobby3d.eh3d.model.isTextProgram
 import es.electrohobby3d.eh3d.model.AuthSession
 import es.electrohobby3d.eh3d.model.BambuCertificate
+import es.electrohobby3d.eh3d.model.RestartWaiting
+import es.electrohobby3d.eh3d.network.RenewedCertificate
+import es.electrohobby3d.eh3d.network.ServerTrust
 import es.electrohobby3d.eh3d.model.CncPosition
 import es.electrohobby3d.eh3d.model.Candidate
 import es.electrohobby3d.eh3d.model.ConnectionSettings
@@ -68,6 +71,7 @@ import es.electrohobby3d.eh3d.model.NodeVersion
 import es.electrohobby3d.eh3d.model.UpdateNodeInfo
 import es.electrohobby3d.eh3d.model.keepsDetail
 import es.electrohobby3d.eh3d.model.mayHaveArrived
+import es.electrohobby3d.eh3d.model.BambuOrders
 import es.electrohobby3d.eh3d.model.mayOrder
 import es.electrohobby3d.eh3d.model.withDetail
 import es.electrohobby3d.eh3d.model.PolicySwitch
@@ -95,7 +99,16 @@ import es.electrohobby3d.eh3d.model.StopAnswer
 import es.electrohobby3d.eh3d.model.StopKind
 import es.electrohobby3d.eh3d.model.noteOfStop
 import es.electrohobby3d.eh3d.model.stopLostText
+import es.electrohobby3d.eh3d.model.SLOW_STOP_MS
+import es.electrohobby3d.eh3d.model.slowStopText
+import es.electrohobby3d.eh3d.model.stopFailureLine
+import es.electrohobby3d.eh3d.model.printerNotReset
+import es.electrohobby3d.eh3d.model.pluginListGone
+import es.electrohobby3d.eh3d.model.workNotices
+import es.electrohobby3d.eh3d.model.workStates
+import es.electrohobby3d.eh3d.model.readingIsOld
 import es.electrohobby3d.eh3d.model.anyJobGoingOn
+import es.electrohobby3d.eh3d.model.fleetJobs
 import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.fleetStates
 import es.electrohobby3d.eh3d.model.resumeRefusal
@@ -236,6 +249,9 @@ enum class Phase { Booting, SignedOut, FirstSetup, SignedIn }
 /** The four moments the sign-in goes through, for the screen to say what it is doing. */
 enum class Busy { No, Connecting, Working }
 
+/** How often the home page asks whether a restart of the server waits. */
+private const val RESTART_EVERY_MS = 30_000L
+
 class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("eh3d-control", Context.MODE_PRIVATE)
     private val store = PreferencesStore(preferences)
@@ -310,12 +326,17 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     /** How the link to the server is: the failures in a row and when the last good answer came. What is on the screen is the last that was known. */
     var link by mutableStateOf(ServerLink()); private set
     private val linkPolicy = LinkPolicy()
-    val linkState: LinkState get() = link.state(linkPolicy)
+    /** The clock of the screen, moved every second while the app is in sight: what is old is told as old also when nothing answers. */
+    var nowMs by mutableStateOf(0L); private set
+    private var ticker: Task? = null
+    val linkState: LinkState get() = link.state(linkPolicy, nowMs)
     /** True while the server does not answer (or answers as another service): what is on the screen is the last that was known. */
     val offline: Boolean get() = linkState == LinkState.Offline || linkState == LinkState.WrongServer
     /** The stops that were sent and what the fleet says of them since. */
     var stopNotes by mutableStateOf(emptyList<StopNote>()); private set
     private var pendingStops = emptyList<PendingStop>()
+    /** The server whose stop warnings are on screen. */
+    private var stopOrigin = preferences.getString("origin", "") ?: ""
     /** Whether the summary of a job is shown before it starts (on by default; the person can turn it off in the settings). */
     var confirmStart by mutableStateOf(preferences.getBoolean("confirm_start", true)); private set
     /** The steps and feed of a jog and the power and length of a test fire from this phone (settings of the app; the server keeps its own tops). */
@@ -324,7 +345,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     var filterObscured by mutableStateOf(preferences.getBoolean(ObscuredTouchPolicy.SWITCH, ObscuredTouchPolicy.ENABLED_BY_DEFAULT)); private set
     /** Whether the phone's own lock is asked before Resume, Confirm and the orders to a Bambu printer (on by default; see [PhoneLock]). */
     var askPhoneLock by mutableStateOf(preferences.getBoolean(PhoneLock.SWITCH, PhoneLock.ASK_BY_DEFAULT)); private set
-    /** Whether the notices show the machine and what happened on the locked screen (on by default; off: only that a machine needs attention). */
+    /** Whether the notices show the machine and what happened on the locked screen (off by default: only that a machine needs attention). */
     var noticesOnLockScreen by mutableStateOf(preferences.getBoolean(Notifier.LOCK_SCREEN_SWITCH, Notifier.LOCK_SCREEN_BY_DEFAULT)); private set
     var message: String? by mutableStateOf(null); private set
 
@@ -362,6 +383,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private var streamsUp: Set<LiveKind> = emptySet()
     @Volatile private var serverChanged = false
     private var lastStates = emptyMap<String, String>()
+    private var lastJobs = emptyMap<String, String>()
 
     val page: Page get() = stack.last()
     val canOperate: Boolean get() = Roles.canOperate(login?.role.orEmpty())
@@ -373,6 +395,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     val resolveStream: suspend (String) -> String get() = { api.withTicket(it) }
 
     init {
+        ServerTrust.onRenewed = { shown -> viewModelScope.launch { if (shown != declinedCertificate) renewedCertificate = shown } }
         SessionVault.purgeLegacy(store)   // the user and the password that an earlier version kept are deleted at the first start
         start()
     }
@@ -427,6 +450,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Looks at the server before asking for a password: does it need its first administrator? */
     fun connect(host: String, port: String, then: (Boolean) -> Unit) {
+        declinedCertificate = null   // the person asks again: a certificate they turned down is shown again
         val endpoint = ServerEndpoint.fromHostAndPort(host, port)
         if (endpoint == null) { message = tr("La dirección del servidor no es válida (use una dirección de la red local o https://)."); return }
         viewModelScope.launch {
@@ -453,6 +477,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signIn(address: String, name: String, password: String, remember: Boolean, code: String = "") {
+        declinedCertificate = null
         viewModelScope.launch {
             busy = Busy.Working
             try { doSignIn(address, name, password, remember, TwoStep.clean(code)) } catch (error: ApiException) {
@@ -479,7 +504,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         phase = Phase.SignedIn
         FleetWatch.schedule(getApplication())
         registerForPush()
-        val again = stopsToResend(pendingStops, clock())
+        // the warnings of a stop belong to their server
+        if (stopOrigin != origin) { stopLost = emptyMap(); stopNotes = emptyList(); stopUnconfirmed = emptySet(); stopAll = null; stopAllFailed = false; stopOrigin = origin }
+        val again = stopsToResend(pendingStops, clock(), origin = origin)
         pendingStops = emptyList()
         again.forEach { id -> stopping(id) { api.stopMachine(id) } }
         poll()
@@ -496,14 +523,19 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         sessions.clear()
         rememberMe = false
         api.token = ""
-        login = null
         codeAsked = false
-        twoStep = TwoStepUi()
-        fleet = Fleet.EMPTY
-        job = null; head = null; jobs = emptyList()
-        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); forgetNodeUpdates(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
-        stack.clear(); stack.add(Page.Home)
+        forgetServerData()
         phase = Phase.SignedOut
+    }
+
+    /** Everything that was read from the server, whichever way the session ends. The warnings of a stop stay: they are cleared when the person signs in to another server. */
+    private fun forgetServerData() {
+        login = null; twoStep = TwoStepUi(); fleet = Fleet.EMPTY
+        job = null; head = null; jobs = emptyList(); measure = null; quality = null; qualityLooked = false; spindle = null; spindleLooked = false; dollarAllowed = null; noHead = false
+        notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList()
+        settingsView = null; settingsNotes = emptyMap(); lastStates = emptyMap(); lastJobs = emptyMap(); lastWorkStates = emptyMap(); workStale = false; link = ServerLink(); positions = emptyMap(); laserObjects = LaserObjectsUi()
+        forgetNodeUpdates(); forgetRestart(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
+        stack.clear(); stack.add(Page.Home)
     }
 
     // ---- the settings of the connection
@@ -677,7 +709,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissStopLost(machine: String) { stopLost = stopLost - machine }
 
-    /** The machines whose last stop nothing has confirmed: their stop button stays, also while the server holds them latched. */
+    /** The machines whose last stop nothing has confirmed: the pages of the machine and of its job keep the stop button for them, also when no job is active. */
     var stopUnconfirmed by mutableStateOf<Set<String>>(emptySet())
         private set
 
@@ -696,15 +728,31 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         if (answer.kind == StopKind.Stopped) stopUnconfirmed = stopUnconfirmed - machineId else if (answer.kind != StopKind.Idle) stopUnconfirmed = stopUnconfirmed + machineId
     }
 
+    /** While a stop has no answer the screen says so after a few seconds; [endSlowStop] takes the line back when the answer or the failure is there. */
+    private fun watchSlowStop(machineId: String, machineName: String): Task = viewModelScope.launch {
+        delay(SLOW_STOP_MS)
+        stopLost = stopLost + (machineId to slowStopText(machineName))
+    }
+
+    private fun endSlowStop(watch: Task, machineId: String, machineName: String) {
+        watch.cancel()
+        if (stopLost[machineId] == slowStopText(machineName)) stopLost = stopLost - machineId
+    }
+
     /** The emergency stop of a machine of a plugin: one touch, no question. It says only what the server says of it: stopped, sent and not confirmed, or not delivered. */
     fun emergencyStopWork(machine: WorkMachine) {
+        val slow = watchSlowStop(machine.id, machine.name)
         viewModelScope.launch {
             try {
                 var answer: StopAnswer? = null
-                if (api.emergencyStopWork(machine) { answer = it }) answer?.let { tellStop(machine.id, machine.name, it) }
+                val sent = api.emergencyStopWork(machine) { answer = it }
+                endSlowStop(slow, machine.id, machine.name)
+                if (sent) answer?.let { tellStop(machine.id, machine.name, it) }
             } catch (error: ApiException) {
+                endSlowStop(slow, machine.id, machine.name)
                 stopNotes = stopNotes.filter { it.machineId != machine.id }
                 stopUnconfirmed = stopUnconfirmed + machine.id
+                stopFailureLine(machine.name, error.status, error.unauthorized, error.code)?.let { stopLost = stopLost + (machine.id to it) }
                 message = if (error.unauthorized || error.status == 0 || error.status >= 500) tr("La orden de parada NO ha llegado al servidor. Use la parada física de la máquina.") else errorText(error)
                 if (error.unauthorized) signOutQuietly()
             }
@@ -774,7 +822,13 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun holdUp() { holdTask?.cancel() }
 
     /** One order to a Bambu printer, sent once; the screen has asked twice for the ones that heat, pause or stop. */
-    fun bambuOrder(machine: WorkMachine, name: String, body: String) = order("bambu ${machine.id} $name") { api.bambuOrder(machine.id, name, body); message = tr("Orden enviada.") }
+    fun bambuOrder(machine: WorkMachine, name: String, body: String) {
+        val stops = body == BambuOrders.printBody("stop")
+        val lost: (ApiException) -> String = { error ->
+            if (stops && (error.status == 0 || error.status >= 500)) tr("La orden de detener la impresión puede no haber llegado a la impresora. Mírela y deténgala en su pantalla si sigue imprimiendo.") else orderError(error)
+        }
+        order(BambuOrders.gateKey(machine.id, name, body), lost) { api.bambuOrder(machine.id, name, body); message = tr("Orden enviada.") }
+    }
 
     /** Adjusts the laser job that runs on a machine, sent once: the screen checked the percents against the bounds of the server and the ceiling of the phone, and the server decides in the end. */
     fun laserAdjust(machine: WorkMachine, body: String) = order("laser ${machine.id} adjust") {
@@ -783,7 +837,11 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Releases the latch of a machine of a plugin (an administrator; the screen has asked twice). */
-    fun releaseWork(machine: WorkMachine) = act { if (api.releaseWork(machine)) message = tr("Se ha soltado el enclavamiento.") }
+    fun releaseWork(machine: WorkMachine) = order("release ${machine.id}") {
+        val answer = api.releaseWorkReply(machine) ?: return@order
+        val why = printerNotReset(answer)
+        message = if (why != null) trf("El enclavamiento se ha soltado, pero la impresora NO se ha reiniciado: %s", why) else tr("Se ha soltado el enclavamiento.")
+    }
 
     fun cancelWorkJob(id: String) = act { api.cancelWorkJob(id) }
 
@@ -799,6 +857,68 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
         }
     }
+
+    /** Switches one heater off, at once: no gate holds back a switch-off. */
+    fun heaterOff(machine: WorkMachine, heater: String) {
+        if (!canOperate) return
+        viewModelScope.launch {
+            val failed = tr("La orden de apagar NO se ha podido confirmar: mire la impresora y, si sigue caliente, córtele la corriente.")
+            try {
+                api.heaterOff(machine.id, heater)
+                message = trf("Orden de apagar %s enviada. Mire la impresora.", heater)
+            } catch (error: ApiException) {
+                message = if (error.status == 0 || error.status >= 500) failed else failed + " " + errorText(error)
+                if (error.unauthorized) signOutQuietly()
+            }
+            refreshNow()
+        }
+    }
+
+    /** The restart of the server that waits for a person; only an administrator reads it. */
+    var restartWaiting by mutableStateOf<RestartWaiting?>(null)
+        private set
+    private var restartReadAt: Long? = null
+
+    /** Reads it at most every half minute; with no answer the last known stays. A login that ended (401) is for the caller. */
+    private suspend fun readRestart() {
+        if (!canAdmin) { restartWaiting = null; return }
+        val last = restartReadAt
+        if (last != null && clock() - last < RESTART_EVERY_MS) return
+        restartReadAt = clock()
+        restartWaiting = try { api.restartWaiting() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) restartWaiting else null }
+    }
+
+    private fun forgetRestart() { restartWaiting = null; restartReadAt = null }
+
+    /** Confirms the restart that was on the screen: sent once, never repeated by itself; what the server refuses is read again and shown again. */
+    fun confirmRestart(shown: RestartWaiting) {
+        if (!canAdmin || !orders.take("updates restart")) return
+        viewModelScope.launch {
+            var taken = false
+            try {
+                api.confirmRestart(shown)
+                taken = true
+                message = tr("Reinicio pedido. Compruebe en EH3D-STUDIO que se ha hecho: un trabajo en marcha lo impide.")
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                else message = if (error.status == 0 && !error.neverSent) tr("El servidor no respondió: el reinicio puede haberse pedido. Compruébelo en EH3D-STUDIO antes de repetirlo.") else errorText(error)
+            } finally { orders.done("updates restart", taken) }
+            restartReadAt = null
+            refreshNow()
+        }
+    }
+
+    /** A new certificate of the server that waits for the person to accept it, and the one they turned down. */
+    var renewedCertificate by mutableStateOf<RenewedCertificate?>(null)
+        private set
+    private var declinedCertificate: RenewedCertificate? = null
+
+    fun acceptRenewedCertificate(shown: RenewedCertificate) {
+        renewedCertificate = null
+        if (ServerTrust.acceptRenewed(shown)) { message = null; refreshNow() }
+    }
+
+    fun declineRenewedCertificate() { declinedCertificate = renewedCertificate; renewedCertificate = null }
 
     /** Makes the server forget the certificate it remembered for a Bambu printer: an administrator only, sent once, and the screen has asked twice. */
     fun bambuForgetCertificate(machine: WorkMachine) {
@@ -1077,7 +1197,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private fun headNote(node: String, change: (HeadUi) -> HeadUi) { if (login != null) headOutputs = headOutputs + (node to change(headOutputs[node] ?: HeadUi())) }
 
     private fun headStep(node: String, order: (suspend () -> Unit)?) {
-        headNote(node) { it.copy(loading = true, error = null) }
+        // the verdict of a check is of the head as it was: another order takes it off the screen
+        headNote(node) { it.copy(loading = true, error = null, check = if (order == null) it.check else null) }
         viewModelScope.launch {
             var problem: String? = null
             var read: HeadOutputs? = null
@@ -1147,7 +1268,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 if (out != null) out.use { api.downloadPrinterFile(machine, file.name, max, it) }
                 saved = out != null
             } catch (error: ApiException) {
-                if (error.unauthorized) signOutQuietly() else problem = errorText(error)
+                // a copy that could not be written is told as that, by the words below
+                if (error.unauthorized) signOutQuietly() else if (error.code != "local_write") problem = errorText(error)
             } catch (error: java.io.IOException) {
                 problem = null
             } finally {
@@ -1191,9 +1313,11 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                     SaveResult.NeedsWeakConfirm -> onWeak()
                     SaveResult.NeedsIdentity -> onIdentity()
                     is SaveResult.Refused -> if (result.error.unauthorized) signOutQuietly() else {
-                        val text = errorText(result.error)
+                        val unknown = mayHaveArrived(result.error.status, result.error.neverSent)
+                        val text = if (unknown) tr("El servidor no respondió: el cambio puede haber llegado. Los ajustes se vuelven a leer.") else errorText(result.error)
                         settingsNotes = settingsNotes + (setting.key to SettingNote(false, text))
                         message = text
+                        if (unknown) loadSettings()
                     }
                 }
             } finally { settingsBusy = null }
@@ -1232,7 +1356,13 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun retryNow() { if (phase == Phase.SignedIn) poll() }
     fun dismissStopNote(machineId: String) { stopNotes = stopNotes.filter { it.machineId != machineId } }
     private fun clock(): Long = android.os.SystemClock.elapsedRealtime()
-    fun setVisible(value: Boolean) { visible = value; if (!value) { stopListening(); handUnlocked = emptySet(); withoutLock = null }; if (value && phase == Phase.SignedIn) poll() }
+
+    private var headAtMs by mutableStateOf(0L)
+    private var headFailed by mutableStateOf(false)
+    /** Whether the readings of the head on screen may no longer be shown as current, at [nowMs] of the steady clock. */
+    fun headOld(nowMs: Long): Boolean = readingIsOld(headAtMs, headFailed, nowMs)
+    fun headAgeS(nowMs: Long): Long = ((nowMs - headAtMs) / 1000).coerceAtLeast(0)
+    fun setVisible(value: Boolean) { visible = value; nowMs = clock(); if (!value) { ticker?.cancel(); stopListening(); handUnlocked = emptySet(); withoutLock = null }; if (value && phase == Phase.SignedIn) poll() }
 
     // ---- the pages
     fun open(page: Page) {
@@ -1256,6 +1386,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     // ---- the watch: the fleet every second and a half while the app is in sight, and what the open page needs
     private fun poll() {
         poller?.cancel()
+        ticker?.cancel()
+        nowMs = clock()
+        ticker = viewModelScope.launch { while (phase == Phase.SignedIn) { delay(1_000); nowMs = clock() } }
         if (visible) listen()
         poller = viewModelScope.launch {
             while (phase == Phase.SignedIn) {
@@ -1311,7 +1444,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                         val d = try { api.allowDollar(p.id) } catch (error: ApiException) { if (error.unauthorized) throw error else null }
                         if (page == p) { spindleLooked = true; spindle = s; dollarAllowed = d }
                     }
-                    if (!noHead) try { val h = api.head(p.id); if (page == p) head = h } catch (error: ApiException) { if (error.code == "no_head" && page == p) { noHead = true; head = null } }
+                    if (!noHead) try { val h = api.head(p.id); if (page == p) { head = h; headAtMs = clock(); headFailed = false } } catch (error: ApiException) { if (page == p) { if (error.code == "no_head") { noHead = true; head = null } else headFailed = true } }
                     val list = api.jobs(p.id)
                     if (page == p) jobs = list
                 }
@@ -1319,10 +1452,19 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 Page.Jobs -> jobs = api.jobs()
                 Page.Notices -> notices = readNotices()
                 Page.Home -> {
-                    workMachines = try { api.workMachines() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workMachines else emptyList() }   // a server without plugins has none
-                    pnpNodes = if (workMachines.any { it.plugin == "pnp" }) (try { api.pnpNodes() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) pnpNodes else emptyList() }) else emptyList()   // 501 while the nodes are off
-                    nodeVersions = if (workMachines.isNotEmpty()) (try { api.nodeVersions() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) nodeVersions else emptyList() }) else emptyList()
-                    if (workMachines.isNotEmpty()) workJobs = try { api.workJobs() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workJobs else emptyList() }
+                    readRestart()
+                    var kept = false
+                    // a list is emptied only when the answer says there is nothing to list; with any other refusal what was known stays and is told as old
+                    suspend fun <T> list(before: List<T>, read: suspend () -> List<T>): List<T> = try { read() } catch (error: ApiException) {
+                        if (error.unauthorized) throw error
+                        if (pluginListGone(error.status)) emptyList() else { kept = true; before }
+                    }
+                    workMachines = list(workMachines) { api.workMachines() }   // a server without plugins has none
+                    pnpNodes = if (workMachines.any { it.plugin == "pnp" }) list(pnpNodes) { api.pnpNodes() } else emptyList()   // 501 while the nodes are off
+                    nodeVersions = if (workMachines.isNotEmpty()) list(nodeVersions) { api.nodeVersions() } else emptyList()
+                    if (workMachines.isNotEmpty()) workJobs = list(workJobs) { api.workJobs() }
+                    workStale = kept
+                    if (!kept) raiseWork()
                     workChecks = readWorkChecks()
                     printers = try { PrinterListing(PrinterView.Listed, api.printers()) } catch (error: ApiException) { if (error.unauthorized) throw error else printersAfterFailure(printers, error.status, error.code) }
                     printerWords = if (printers.view == PrinterView.Listed) readPrinterWords(printers.printers) else emptyMap()
@@ -1371,13 +1513,26 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); forgetNodeUpdates(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; forgetServerData(); phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {
-        if (!LiveListen.running) for (n in fleetNotices(lastStates, now)) Notifier.showNotice(getApplication(), n)
+        if (!LiveListen.running) for (n in fleetNotices(lastStates, now, lastJobs)) Notifier.showNotice(getApplication(), n)
         if (anyJobGoingOn(now)) LiveListen.start(getApplication())
         lastStates = fleetStates(now)
+        lastJobs = fleetJobs(now)
+    }
+
+    private var lastWorkStates: Map<String, String> = emptyMap()
+    /** The server did not give a list of the machines of the plugins: the one on screen is the one of before. */
+    var workStale by mutableStateOf(false)
+        private set
+
+    /** The same as [raise] for the jobs and the alarms of the machines of the plugins. */
+    private fun raiseWork() {
+        if (workStale) return
+        for (n in workNotices(lastWorkStates, workJobs, workMachines)) Notifier.showNotice(getApplication(), n)
+        lastWorkStates = workStates(workJobs, workMachines)
     }
 
     // ---- what the buttons do
@@ -1390,12 +1545,12 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private val orders = OrderGate(::clock)
 
     /** An order that sets a machine going: sent once, and one with no answer says that it may have arrived. */
-    private fun order(key: String, work: suspend () -> Unit) {
+    private fun order(key: String, onError: (ApiException) -> String = { orderError(it) }, work: suspend () -> Unit) {
         if (!orders.take(key)) return
         viewModelScope.launch {
             var taken = false
             try { work(); taken = true; refresh() }
-            catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else { message = orderError(error); refresh() } }
+            catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else { message = onError(error); refresh() } }
             finally { orders.done(key, taken) }
         }
     }
@@ -1418,6 +1573,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     /** The server gave no report: the machines were asked one by one and nothing is confirmed. */
     var stopAllFailed by mutableStateOf(false)
         private set
+    /** Whether the failed stop of all had at least one machine to ask one by one. */
+    var stopAllAskedEach by mutableStateOf(true)
+        private set
 
     fun dismissStopAll() { stopAll = null; stopAllFailed = false }
 
@@ -1439,6 +1597,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: ApiException) {
                 bench.forEach { m -> emergencyStop(m.id) }
                 others.forEach { w -> emergencyStopWork(w) }
+                stopAllAskedEach = bench.isNotEmpty() || others.isNotEmpty()
                 stopAllFailed = true
             } finally { stopAllWaiting = false }
             refreshNow()
@@ -1447,25 +1606,32 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /** A stop: the note says what the server answered and follows the fleet; when it does not get there the person is told plainly that the machine was NOT stopped. */
     private fun stopping(machineId: String, work: suspend () -> StopAnswer) {
+        val name = fleet.machine(machineId)?.name ?: machineId
+        val slow = watchSlowStop(machineId, name)
         viewModelScope.launch {
             try {
-                tellStop(machineId, fleet.machine(machineId)?.name ?: machineId, work())
+                val answer = work()
+                endSlowStop(slow, machineId, name)
+                tellStop(machineId, name, answer)
                 refresh()
             } catch (error: ApiException) {
+                endSlowStop(slow, machineId, name)
+                stopFailureLine(name, error.status, error.unauthorized, error.code)?.let { stopLost = stopLost + (machineId to it) }
                 // A stop that did not get there is said plainly in every case, also when the session is the reason.
                 stopNotes = stopNotes.filter { it.machineId != machineId }
                 stopUnconfirmed = stopUnconfirmed + machineId
                 message = if (error.unauthorized || error.status == 0 || error.status >= 500) tr("La orden de parada NO ha llegado al servidor. Use la parada física de la máquina.") else errorText(error)
                 if (error.unauthorized) {
                     // the session ended: the stop is kept for a short time and sent again after the next sign-in
-                    pendingStops = pendingStops.filter { it.machineId != machineId } + PendingStop(machineId, clock())
+                    pendingStops = pendingStops.filter { it.machineId != machineId } + PendingStop(machineId, clock(), origin)
                     signOutQuietly()
                 }
             }
         }
     }
 
-    fun pause(id: String) = act { api.pause(id) }
+    /** A pause with no answer is told like any other order: it may have arrived. */
+    fun pause(id: String) = order("pause $id") { api.pause(id) }
 
     /** Goes on from a job that failed or was cancelled: the server made a new job from the request it kept (no file is asked for again), and it waits ready for a person to start it. */
     fun goOn(summary: JobSummary) {
@@ -1595,15 +1761,36 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun setSkip(machineId: String, skip: Int) { prepare = prepare.copy(skip = skip.coerceAtLeast(0)); if (prepare.gcode.isNotEmpty()) previewGcode(machineId) }
     fun setRestoreOutputs(value: Boolean) { prepare = prepare.copy(restoreOutputs = value) }
 
-    fun toggleToolOff(side: Side, tool: Int) {
+    fun toggleToolOff(machineId: String, side: Side, tool: Int) {
         val st = prepare.side(side)
         val off = Prepare.toggleOff(st.off, tool)
-        prepare = prepare.with(side, st.copy(off = off, startAt = if (tool in off && st.startAt == tool) null else st.startAt))
+        prepare = prepare.with(side, st.copy(off = off, startAt = if (tool in off && st.startAt == tool) null else st.startAt, trimmed = null, error = ""))
+        trimPlan(machineId, side)
     }
 
-    fun toggleStartAt(side: Side, tool: Int) {
+    fun toggleStartAt(machineId: String, side: Side, tool: Int) {
         val st = prepare.side(side)
-        prepare = prepare.with(side, st.copy(startAt = Prepare.toggleStartAt(st.startAt, tool, st.off)))
+        prepare = prepare.with(side, st.copy(startAt = Prepare.toggleStartAt(st.startAt, tool, st.off), trimmed = null, error = ""))
+        trimPlan(machineId, side)
+    }
+
+    /** Asks the server for the plan without the tools left out, so that what is read before sending is what will be done. */
+    private fun trimPlan(machineId: String, side: Side) {
+        val st = prepare.side(side)
+        val order = st.view?.let { Prepare.toolOrder(it) } ?: return
+        val skipped = sideSkipped(st)
+        if (skipped.isEmpty() || Prepare.nothingLeft(order, skipped)) return
+        val format = drillFormat
+        fun stillAsked() = format == drillFormat && Prepare.samePlanInput(st, prepare.side(side)) && sideSkipped(prepare.side(side)) == skipped
+        viewModelScope.launch {
+            try {
+                val view = api.preview(machineId, Prepare.fileBody(side, Prepare.jobName(st.fileName), st.text, st.tableText, skipped, format))
+                if (stillAsked()) prepare = prepare.with(side, prepare.side(side).copy(trimmed = view, error = ""))
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutQuietly()
+                if (stillAsked()) prepare = prepare.with(side, prepare.side(side).copy(trimmed = null, error = prepareError(error)))
+            }
+        }
     }
 
     private data class Picked(val name: String, val text: String)
@@ -1675,7 +1862,10 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         val format = drillFormat
         try {
             val view = api.preview(machineId, Prepare.fileBody(side, Prepare.jobName(st.fileName), st.text, st.tableText, emptyList(), format))
-            if (format == drillFormat && Prepare.samePlanInput(st, prepare.side(side))) prepare = prepare.with(side, prepare.side(side).copy(view = view, error = ""))
+            if (format == drillFormat && Prepare.samePlanInput(st, prepare.side(side))) {
+                prepare = prepare.with(side, prepare.side(side).copy(view = view, trimmed = null, error = ""))
+                trimPlan(machineId, side)
+            }
         } catch (error: ApiException) {
             if (error.unauthorized) signOutQuietly()
             if (format == drillFormat && Prepare.samePlanInput(st, prepare.side(side))) prepare = prepare.with(side, prepare.side(side).copy(view = null, error = prepareError(error)))
@@ -1692,7 +1882,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 message = tr("El archivo está retenido en la cola. Solo se puede iniciar en Studio o en el panel de la máquina.")
                 refresh()
             } catch (error: ApiException) {
-                if (error.unauthorized) signOutQuietly() else message = prepareError(error)
+                if (error.unauthorized) signOutQuietly() else { message = sendError(error); refresh() }
             } catch (_: Exception) { message = tr("No se pudo leer el archivo.") }
         }
     }
@@ -1707,7 +1897,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 message = tr("El archivo está retenido en la cola. Solo se puede iniciar en Studio o en el panel de la máquina.")
                 refresh()
             } catch (error: ApiException) {
-                if (error.unauthorized) signOutQuietly() else message = prepareError(error)
+                if (error.unauthorized) signOutQuietly() else { message = sendError(error); refresh() }
             } catch (_: Exception) { message = tr("No se pudo leer el archivo.") }
         }
     }
@@ -1718,7 +1908,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             prepare = prepare.copy(loading = true)
             try {
                 val picked = read(uri)
-                prepare = prepare.copy(gcodeName = picked.name, gcode = picked.text, gcodeView = null, gcodeError = "")
+                // another program starts from its first line, with the coolant switch off again
+                prepare = prepare.copy(skip = Prepare.lineAfterPick(prepare.gcode, prepare.skip), restoreOutputs = prepare.gcode.isEmpty() && prepare.restoreOutputs, gcodeName = picked.name, gcode = picked.text, gcodeView = null, gcodeError = "")
                 previewGcode(machineId)
             } catch (error: ApiException) { prepare = prepare.copy(gcodeError = prepareError(error)) }
             catch (_: Exception) { prepare = prepare.copy(gcodeError = tr("No se pudo leer el archivo.")) }
@@ -1768,10 +1959,14 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 refresh()
             } catch (error: ApiException) {
                 if (error.unauthorized) signOutQuietly()
-                else message = prepareError(error) + if (made > 0) " " + tr("Lo que ya se creó queda listo en la pestaña Trabajos.") else ""
+                else { message = sendError(error) + if (made > 0) " " + tr("Lo que ya se creó queda listo en la pestaña Trabajos.") else ""; refresh() }
             } finally { prepare = prepare.copy(busy = false) }
         }
     }
+
+    /** A request that makes a job and got no answer may have made it: said as that, so the queue is looked at before it is repeated. */
+    private fun sendError(error: ApiException): String =
+        if (mayHaveArrived(error.status, error.neverSent)) tr("El servidor no respondió: el trabajo puede haberse creado. Mire la lista de trabajos antes de repetirlo.") else prepareError(error)
 
     private fun prepareError(error: ApiException): String = when (error.code) {
         "too_big" -> tr("El archivo es demasiado grande.")
@@ -1783,7 +1978,8 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         else -> errorText(error)
     }
 
-    fun measureTable(machineId: String) = act { measure = api.measure(machineId) }
+    /** A measure that arrives late is shown only on the page that asked for it (the same for the inspection and the spindle). */
+    fun measureTable(machineId: String) { val here = page; act { val found = api.measure(machineId); if (page == here) measure = found } }
 
     /** The ring of LEDs around the camera of the drill head: off (0) or on at a level. */
     fun setLight(machineId: String, level: Int) = act { api.setLight(machineId, level) }
@@ -1792,8 +1988,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun inspect(machineId: String, light: Int, holeMm: Double) {
         if (qualityBusy) return
         qualityBusy = true
+        val here = page
         viewModelScope.launch {
-            try { quality = api.inspect(machineId, light, holeMm); refresh() }
+            try { val found = api.inspect(machineId, light, holeMm); if (page == here) quality = found; refresh() }
             catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
             finally { qualityBusy = false }
         }
@@ -1804,7 +2001,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun inspectCalibrate(machineId: String) = act { api.inspectCalibrate(machineId); quality = null; qualityLooked = true }
 
     /** Chooses the spindle of the machine (`original`, `vfd` or empty for none) and/or what the server does with a job that asks for more (`reject` or `warn`). */
-    fun setSpindle(machineId: String, spindle: String?, guard: String?) = act { this.spindle = api.setSpindle(machineId, spindle, guard) }
+    fun setSpindle(machineId: String, spindle: String?, guard: String?) { val here = page; act { val found = api.setSpindle(machineId, spindle, guard); if (page == here) this.spindle = found } }
 
     fun chooseLanguage(code: String) { Tr.choose(getApplication(), code) }
 
@@ -1813,6 +2010,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         listOfNotNull(ServerErrors.text(error.code, Tr.language), error.message?.takeIf { it != error.code }).joinToString(" ").ifBlank { error.code }
 
     private fun errorText(error: ApiException): String = when {
+        error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeUnpaired() -> tr("Empareje este servidor con el código QR de Studio: su certificado es de una autoridad propia y este teléfono aún no lo conoce.")
         error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeMismatch() -> tr("El certificado del servidor no es el que se guardó la primera vez: no se conecta.")
         error.status == 0 -> tr("No se alcanza el servidor. Compruebe la dirección y que el teléfono está en la misma red.")
         error.code == "totp_required" -> tr("Introduzca el código de su aplicación de autenticación.")
@@ -1839,7 +2037,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         error.code == "head_unreachable" -> tr("El nodo del cabezal no responde.")
         error.code == "bad_policy" || error.code == "weak_confirm_required" || error.code == "forbidden_scope" -> policyErrorText(error)
         ErrorTexts.phrase(error.code) != null -> ErrorTexts.phrase(error.code).orEmpty().let { if (keepsDetail(error.code)) withDetail(it, error.code, error.message) else it }
-        ServerErrors.text(error.code, Tr.language) != null -> ServerErrors.text(error.code, Tr.language).orEmpty()
+        ServerErrors.text(error.code, Tr.language) != null -> ServerErrors.text(error.code, Tr.language).orEmpty().let { if (keepsDetail(error.code)) withDetail(it, error.code, error.message) else it }
         error.status == 403 -> tr("Su usuario solo puede ver: no puede hacer esto.")
         else -> trf("El servidor respondió: %s", error.message ?: error.code)
     }

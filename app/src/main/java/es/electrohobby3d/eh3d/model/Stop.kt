@@ -58,6 +58,23 @@ fun stopLostText(machineName: String, answer: StopAnswer): String? {
     return if (answer.detail.isEmpty()) text else "$text (${answer.detail})"
 }
 
+/** The red line of a stop whose request failed: with no answer, an error of the server, another service on that address or a session that ended, the machine may still move. */
+fun stopFailureLine(machineName: String, status: Int, unauthorized: Boolean, code: String): String? =
+    if (unauthorized || status == 0 || status >= 500 || code == "bad_json") stopLostText(machineName, StopAnswer(StopKind.NoAnswer)) else null
+
+/** How long a stop may take with no answer before the screen says so. */
+const val SLOW_STOP_MS = 3_000L
+
+/** The line of a stop that has had no answer for a while. */
+fun slowStopText(machineName: String): String = trf("PARADA AÚN SIN RESPUESTA: %s no ha contestado. No espere: use ya la parada física de la máquina.", machineName)
+
+/** Why the printer was not restarted when the latch was released, when the answer of the release says so; null otherwise. */
+fun printerNotReset(text: String): String? {
+    val json = try { JSONObject(text) } catch (_: JSONException) { return null }
+    if (json.opt("printer_reset") != false) return null
+    return (if (json.isNull("why")) "" else json.optString("why")).take(200)
+}
+
 /** What the screen says of a note of a stop. */
 fun stopNoteText(note: StopNote): String = when (note.outcome) {
     StopOutcome.Sent -> trf("Parada enviada a %s, sin confirmar: mire la máquina.", note.machineName)
@@ -97,7 +114,8 @@ fun followStops(notes: List<StopNote>, fleet: Fleet, askedMs: Long, nowMs: Long,
 }
 
 /** A stop that the server refused because the session had ended (401), kept in memory only until the person signs in again. */
-data class PendingStop(val machineId: String, val atMs: Long)
+data class PendingStop(val machineId: String, val atMs: Long, val origin: String = "")
 
-/** The stops to send again after signing in: only those no older than [maxAgeMs], so a late sign-in never stops a job that was started afterwards. */
-fun stopsToResend(pending: List<PendingStop>, nowMs: Long, maxAgeMs: Long = 120_000): List<String> = pending.filter { nowMs - it.atMs in 0..maxAgeMs }.map { it.machineId }.distinct()
+/** The stops to send again after signing in: only those of the same server and no older than [maxAgeMs], so a late sign-in never stops a job that was started afterwards, nor a machine of another server. */
+fun stopsToResend(pending: List<PendingStop>, nowMs: Long, maxAgeMs: Long = 120_000, origin: String = ""): List<String> =
+    pending.filter { it.origin == origin && nowMs - it.atMs in 0..maxAgeMs }.map { it.machineId }.distinct()

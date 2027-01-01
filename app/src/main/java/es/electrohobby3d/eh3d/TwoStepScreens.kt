@@ -8,9 +8,14 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 package es.electrohobby3d.eh3d
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.view.WindowManager
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -31,6 +36,18 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 
+private fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
+
+/** While the secret or the recovery codes are on screen the window is secure: the list of recent apps and screen captures cannot show them. */
+@Composable
+private fun HideFromRecents(hide: Boolean) {
+    val window = LocalContext.current.activity()?.window ?: return
+    DisposableEffect(window, hide) {
+        if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if (hide) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+}
+
 @Composable
 fun TwoStepCard(model: Eh3dViewModel) {
     val ui = model.twoStep
@@ -40,6 +57,7 @@ fun TwoStepCard(model: Eh3dViewModel) {
     var code by remember { mutableStateOf("") }
     var noApp by remember { mutableStateOf(false) }
     val setup = ui.setup
+    HideFromRecents(ui.recovery.isNotEmpty() || setup != null)
     Card {
         Title(tr("Inicio de sesión en dos pasos"))
         when {

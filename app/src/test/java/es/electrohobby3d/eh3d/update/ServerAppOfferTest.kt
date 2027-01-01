@@ -10,6 +10,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ServerAppOfferTest {
+    @Test fun anInstallerThatWasClosedOffersTheSameVersionAgain() {
+        val app = ServerApp("1.2.3", 7, 10, "a".repeat(64))
+        assertEquals(ServerUpdateState.Available(app), afterInstaller(ServerUpdateState.Installing, app))
+        assertEquals(ServerUpdateState.Idle, afterInstaller(ServerUpdateState.Installing, null))
+        assertEquals(ServerUpdateState.Checking, afterInstaller(ServerUpdateState.Checking, app))
+        assertEquals(AppUpdateState.Idle, afterInstaller(AppUpdateState.Installing, null))
+    }
+
     private val hash = "ab".repeat(32)
 
     private fun answer(offered: Boolean = true, available: Boolean = true, version: String = "0.2.7", code: Long = 27, size: Long = 2_000_000, sha: String = hash) =

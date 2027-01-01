@@ -34,7 +34,12 @@ object Notifier {
     /** The notice for a change of the fleet (the same text whether the app watches or the periodic job does). */
     fun showNotice(context: Context, n: Notice) = show(
         context, n.machineId.hashCode(), n.machineName,
-        if (n.kind == NoticeKind.Waiting) tr("Espera al operario: confirme el paso en la máquina.") else tr("El trabajo ha terminado o se ha detenido."),
+        when (n.kind) {
+            NoticeKind.Waiting -> tr("Espera al operario: confirme el paso en la máquina.")
+            NoticeKind.Ended -> tr("El trabajo ha terminado o se ha detenido.")
+            NoticeKind.Failed -> tr("El trabajo ha fallado.")
+            NoticeKind.Alarm -> tr("La máquina está en alarma o en error: mírela.")
+        },
     )
 
     fun show(context: Context, id: Int, title: String, text: String) {

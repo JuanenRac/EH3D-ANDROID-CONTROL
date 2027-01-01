@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import es.electrohobby3d.eh3d.model.ConnectionSettings
 import es.electrohobby3d.eh3d.model.LISTEN_EVERY_MS
 import es.electrohobby3d.eh3d.model.Listening
+import es.electrohobby3d.eh3d.model.fleetJobs
 import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.fleetStates
 import es.electrohobby3d.eh3d.network.Eh3dApi
@@ -81,13 +82,15 @@ class LiveListenService : Service() {
         val started = SystemClock.elapsedRealtime()
         var state = Listening()
         var before = emptyMap<String, String>()
+        var beforeJobs = emptyMap<String, String>()
         while (LiveListen.on(applicationContext) && state.goOn(SystemClock.elapsedRealtime() - started)) {
             val fleet = runCatching { api.fleet() }.getOrNull()
             if (fleet == null) {
                 state = state.failed()
             } else {
-                for (change in fleetNotices(before, fleet)) Notifier.showNotice(applicationContext, change)
+                for (change in fleetNotices(before, fleet, beforeJobs)) Notifier.showNotice(applicationContext, change)
                 before = fleetStates(fleet)
+                beforeJobs = fleetJobs(fleet)
                 state = state.answered(fleet)
             }
             delay(LISTEN_EVERY_MS)

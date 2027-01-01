@@ -4,6 +4,46 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two jobs of a machine that follow each other between two readings are both told:** the end of the first one is notified. Not compiled or tried on a phone yet.
+- **With tools switched off or a start tool, the summary before sending is the one of the plan without them** (its time included), asked to the server; until it answers, sending is held. Not compiled or tried on a phone or a server yet.
+- **A port written with the address of the server is no longer replaced by the one of the port field:** when they differ nothing is sent, and a bracketed IPv6 address keeps its colons.
+- **While a setting is being saved the controls of the others wait**, instead of dropping what is pressed.
+- **An update whose installer was closed is offered again** on coming back to the app, and the return from the permission screen also resumes the update from GitHub.
+- **A copy of a printer file that cannot be written on the phone is told as that**, not as a server that does not answer.
+- The head outputs mark an actuator cut because its time ran out, the verdict of a head check leaves when another order is sent, and the list of files of a printer says how many it leaves out.
+- The word of the quality verdict is black where the light ink could not be read, and Back closes the file shown on the attachments page before leaving it.
+- The unused store of a user and password is removed (what an earlier version kept is still deleted at the first start); the tests of the build have EH3D-SERVER next to them, so the ones that compare with it run; comments about the watchdog and the lock screen notices say what is done.
+- **A G-code job refused by the keep-out boxes is explained** in the eight languages (`422 keepout_crossed` and `422 keepout_unchecked`), with the box and the line that the server names; the copies of the catalog of refusals and of the settings contract follow the server. Not compiled or tried on a phone or a machine yet.
+- **A laser head found elsewhere than where its job was analysed is explained** in the eight languages (`409 laser_position_changed`: nothing is sent and the job has to be prepared again); the copy of the catalog of refusals follows the server. Not compiled or tried on a phone or a machine yet.
+- **A machine held by an interlock keeps its emergency stop** (as in the iPhone app): the server latches it before it talks to the machine, so it may still be moving. Not compiled or tried on a phone or a machine yet.
+- **More fixes of the iPhone app, ported (not compiled or tried on a phone yet):** the link is called old 15 seconds after the last good answer even when nothing has failed; drill diameters of a file in inches are shown in millimetres, and without a unit when the file declares none; another program starts from its first line; with the question before sending switched off, the summary of the job is on the page; a measure, an inspection or a spindle reading that arrives late is shown only on the page that asked for it; a pause with no answer says that it may have arrived.
+- **Nothing of a server stays on screen after the session ends**, also when it expires. The warnings of a stop are cleared on signing in to another server, and a stop kept from an ended session is only sent again to its own server.
+- **TalkBack announces how a stop ended**, and the window is secure while the secret or the recovery codes of the second step are shown.
+- **The shared case of the unit of a drill file expects the sentence of the server** (nothing changes in the app).
+- **Old data is told as old (this and the following fixes are tested only as rules; not tried on a phone, a server, a printer or a machine):** a head node that stops answering has its readings told with their age and never says that the guard is closed; a camera whose pictures stop says for how long.
+- **A server error no longer removes the machines of the plugins:** only an answer that says there is nothing (403, 404, 501) empties their lists; after any other one the known list stays, said to be the previous one.
+- **The jobs and alarms of the machines of the plugins are notified while the app is open:** a job of the queue that ends or fails and a machine in alarm or in error.
+- **A stop that has no answer after 3 seconds says so**, while it goes on waiting, and one that failed on the way keeps a red line of its own machine. A stop of all that knew no machine to ask says that no stop could be asked.
+- **The stop of a Bambu Lab print is sent also while a pause waits for its answer**, and says plainly when it may not have arrived.
+- **A release of the latch that did not restart the printer says so**, and it is sent only once.
+- **A job whose answer was lost may exist:** the app says to look at the list of jobs before repeating it, and reads it again.
+- **A setting whose answer was lost** is said to be unknown and the settings are read again.
+- **A server that is not paired yet** is told apart from one whose certificate changed.
+- **The copies of the settings contract, the job warnings and the refusals follow the server**, with the sentences of `course_unknown` and `token_needed` in the eight languages.
+
+### Changed
+
+- **A renewed public certificate is accepted after you confirm it, with no pairing again (not tried on a phone or a server):** when the key of a server changes and the phone's system trusts the new certificate, for a server already seen with such a certificate, the app shows the new key and asks; after the lock of the phone the new key is kept. Until then nothing is sent to the server, not even a stop. A self-signed or untrusted certificate, and a paired authority of an installation, are refused as before. A server whose certificate changed before this version was ever connected has to be forgotten once.
+
+### Added
+
+- **A restart of the server that waits for a person can be confirmed from the home page (needs a server with it; not tried on a phone or a server):** an administrator sees why it waits and what it stops, and confirms after the lock of the phone. The confirmation is sent once and names the jobs that were on the screen.
+- **A heater of a 3D printer can be switched off from its card (needs a server with it; not tried on a phone or a printer):** also with the printer orders switched off and on a latched machine. It takes an operator; while the machine works it is asked once. The notice of the server about a heater left on that it switched off, or could not, is told in the eight languages.
+- **The new refusals of the server about keep-out boxes and the restart have their sentence in the eight languages**, and the copies of the settings contract and of the job warnings follow the server.
+- **The switch of the orders to Klipper and OctoPrint printers (needs a server with it; not tried on a phone, a server or a printer):** the page of the settings of the server draws `printer3d_lan_enabled` from the new copy of the contract, and the refusal `printer_lan_off` is told in the eight languages.
+
 ## [0.3.7] - Local network permission on Android 17
 
 ### Before updating

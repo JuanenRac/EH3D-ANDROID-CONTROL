@@ -46,6 +46,8 @@ import es.electrohobby3d.eh3d.model.SharedProject
 import es.electrohobby3d.eh3d.model.WorkMachine
 import es.electrohobby3d.eh3d.model.mayWithdraw
 import es.electrohobby3d.eh3d.model.safeFileName
+import es.electrohobby3d.eh3d.model.skippedMark
+import es.electrohobby3d.eh3d.model.timedOutMark
 import java.text.DateFormat
 import java.util.Date
 
@@ -196,7 +198,7 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
     state.error?.let { Text(it, color = Forge.Orange, style = MaterialTheme.typography.bodySmall) }
     state.outputs?.let { outputs ->
         Text(trf("Dosificador: %s", if (outputs.dispenserConfigured) outputs.dispenserPhase else tr("sin configurar")), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
-        outputs.actuators.filter { it.configured }.forEach { Text(trf("Actuador %d: %d %%", it.id, it.percent), color = if (it.percent > 0) Forge.Orange else Forge.Text, style = MaterialTheme.typography.bodySmall) }
+        outputs.actuators.filter { it.configured }.forEach { Text(trf("Actuador %d: %d %%", it.id, it.percent) + timedOutMark(it.timedOut), color = if (it.percent > 0 || it.timedOut) Forge.Orange else Forge.Text, style = MaterialTheme.typography.bodySmall) }
     }
     OutlinedButton({ model.headDispenserStop(n.id) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Parar el dosificador")) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,6 +285,8 @@ fun PrinterFilesBlock(w: WorkMachine, model: Eh3dViewModel) {
     if (state?.loading == true) Text(tr("Buscando…"), color = Forge.Dim)
     state?.files?.let { list ->
         if (list.files.isEmpty()) Text(tr("La impresora no tiene archivos .3mf."), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        // files of the printer that the server left out of the list
+        if (list.skipped > 0) Text(skippedMark(list.skipped), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
         list.files.forEach { file ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

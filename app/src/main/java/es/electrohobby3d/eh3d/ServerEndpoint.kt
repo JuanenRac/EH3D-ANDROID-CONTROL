@@ -15,11 +15,18 @@ data class ServerEndpoint(val origin: String) {
         fun fromHostAndPort(hostInput: String, portInput: String): ServerEndpoint? {
             val source = hostInput.trim()
             val scheme = if (source.startsWith("https://", ignoreCase = true)) "https" else "http"
-            val host = withoutScheme(source).substringBefore('/').substringBefore(':')
             // only plain digits are a port: toIntOrNull also reads the digits of other scripts (the iPhone app does not)
-            val port = portInput.trim().takeIf { text -> text.isNotEmpty() && text.all { it in '0'..'9' } }?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
-            return parse("${scheme}://${host}:${port}")
+            val port = portNumber(portInput.trim()) ?: return null
+            val authority = withoutScheme(source).substringBefore('/')
+            // the colons of a bracketed IPv6 address are part of it: a port comes after the closing bracket
+            val hostEnd = if (authority.startsWith("[")) authority.indexOf(']') + 1 else authority.indexOf(':').let { if (it < 0) authority.length else it }
+            val after = authority.substring(hostEnd)
+            // a port written with the address has to be the one of the port field: another one is never replaced in silence
+            if (after.isNotEmpty() && after != ":" && (after.first() != ':' || portNumber(after.drop(1)) != port)) return null
+            return parse("${scheme}://${authority.substring(0, hostEnd)}:${port}")
         }
+
+        private fun portNumber(text: String): Int? = text.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toIntOrNull()?.takeIf { it in 1..65535 }
 
         /**
          * What the two fields of the entry screen show for a saved address. The scheme is written when it is https, so the field still says how the password travels.

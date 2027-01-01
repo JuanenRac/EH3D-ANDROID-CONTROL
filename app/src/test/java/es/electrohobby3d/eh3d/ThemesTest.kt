@@ -16,6 +16,18 @@ import kotlin.math.pow
 
 /** The themes are those of the case file both apps share, and each can be read: the contrast of what is written on what is measured as WCAG does it. */
 class ThemesTest {
+    @Test fun aVerdictIsWrittenInAnInkThatCanBeReadOnItsFill() {
+        for (theme in ThemeId.entries) {
+            val p = theme.palette
+            for (fill in listOf(p.green, p.orange, p.danger)) {
+                val ink = es.electrohobby3d.eh3d.model.readableInk(fill, p.onSignal)
+                assertTrue(theme.id, ink == p.onSignal || ink == 0xFF000000L)
+            }
+        }
+        assertEquals(0xFF000000L, es.electrohobby3d.eh3d.model.readableInk(0xFF9BE34AL, 0xFFFFFFFFL))
+        assertEquals(0xFFFFFFFFL, es.electrohobby3d.eh3d.model.readableInk(0xFF2E7D32L, 0xFFFFFFFFL))
+    }
+
     private val cases = JSONObject(File("src/test/resources/shared-cases/theme_cases.json").readText(Charsets.UTF_8)).getJSONArray("themes")
 
     private fun colours(p: Palette): Map<String, Long> = mapOf(

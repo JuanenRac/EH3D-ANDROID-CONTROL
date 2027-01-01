@@ -32,8 +32,8 @@ fun ServerUpdateNotice(model: Eh3dViewModel, updates: AppUpdateViewModel) {
     var closed by remember { mutableStateOf(false) }
     val offer = (state as? ServerUpdateState.Available)?.app
     LaunchedEffect(offer?.versionCode) { if (offer != null) closed = false }
-    // back from the permission screen of Android
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updates.resumeServerInstall() }
+    // back from the permission screen of Android, or from an installer that was closed
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updates.resumeServerInstall(); updates.resumeInstallAfterPermissionApproval() }
     if (offer == null || closed) return
     AlertDialog(
         onDismissRequest = { closed = true },

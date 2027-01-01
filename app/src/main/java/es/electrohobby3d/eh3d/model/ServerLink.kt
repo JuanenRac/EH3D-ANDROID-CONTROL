@@ -27,13 +27,14 @@ data class ServerLink(val failures: Int = 0, val lastOkMs: Long? = null, val atM
     fun failed(why: LinkFailure, nowMs: Long) = ServerLink(failures + 1, lastOkMs, nowMs, why)
 
     /** How old the last good answer is, in seconds; null when there has been none. */
-    fun ageS(): Long? = lastOkMs?.let { ((atMs - it) / 1000).coerceAtLeast(0) }
+    fun ageS(nowMs: Long = 0): Long? = lastOkMs?.let { ((maxOf(atMs, nowMs) - it) / 1000).coerceAtLeast(0) }
 
-    fun state(policy: LinkPolicy = LinkPolicy()): LinkState {
-        if (failures <= 0) return LinkState.Connected
+    /** [nowMs]: the time of looking, so that a link with no failure but an old answer (a request that hangs, an app that comes back) is not told as connected. */
+    fun state(policy: LinkPolicy = LinkPolicy(), nowMs: Long = 0): LinkState {
+        if (failures <= 0) return if ((ageS(nowMs) ?: 0L) >= QUIET_STALE_S) LinkState.Stale else LinkState.Connected
         if (failure == LinkFailure.WrongServer) return LinkState.WrongServer
         if (failures >= policy.offlineAfter) return LinkState.Offline
-        val age = ageS()
+        val age = ageS(nowMs)
         return if (age != null && age >= policy.staleAfterS) LinkState.Stale else LinkState.Connected
     }
 }

@@ -77,6 +77,9 @@ import es.electrohobby3d.eh3d.model.Identity
 import es.electrohobby3d.eh3d.model.NodeUpdateList
 import es.electrohobby3d.eh3d.model.certificateBody
 import es.electrohobby3d.eh3d.model.parseShownCertificate
+import es.electrohobby3d.eh3d.model.RestartWaiting
+import es.electrohobby3d.eh3d.model.parseRestartWaiting
+import es.electrohobby3d.eh3d.model.restartBody
 import es.electrohobby3d.eh3d.model.imageBody
 import es.electrohobby3d.eh3d.model.parseCheckedImage
 import es.electrohobby3d.eh3d.model.parseRestarting
@@ -549,11 +552,13 @@ open class Eh3dApi(
                         if (n < 0) break
                         written += n
                         if (written > max) throw ApiException(status, "download_too_big", "the file is longer than the server said")
-                        out.write(buffer, 0, n)
+                        // a copy that cannot be written is not a server that does not answer
+                        try { out.write(buffer, 0, n) } catch (error: IOException) { throw ApiException(status, "local_write", error.message ?: "the copy cannot be written") }
                     }
                     val declared = connection.getHeaderField("Content-Length")?.toLongOrNull()
                     if (declared != null && written != declared) throw ApiException(0, "unreachable", "the file did not arrive whole")
                 }
+            } catch (error: ApiException) { throw error
             } catch (error: IOException) { throw ApiException(0, "unreachable", error.message ?: "no answer") }
         } finally { connection.disconnect() }
     }
@@ -653,6 +658,19 @@ open class Eh3dApi(
         call("/work/machines/${q(machine)}/bambu/$order", "POST", body)
     }
 
+    /** Switches one heater of a 3D printer off (a target of 0). Like a stop, one with no answer is sent once more: twice does no harm. */
+    suspend fun heaterOff(machine: String, heater: String) {
+        val path = "/work/machines/${q(machine)}/temperatures"
+        val body = MachineSafety.heaterOffBody(heater)
+        try { call(path, "PUT", body) } catch (error: ApiException) { if (error.status == 0) call(path, "PUT", body) else throw error }
+    }
+
+    /** The restart of the server that waits for a person, or null (an administrator only; `GET /updates`). */
+    suspend fun restartWaiting(): RestartWaiting? = parseRestartWaiting(call("/updates"))
+
+    /** Confirms the restart that was on the screen (`POST /updates/restart`), sent once. */
+    suspend fun confirmRestart(shown: RestartWaiting) { call("/updates/restart", "POST", restartBody(shown)) }
+
     /** Where a CNC machine is (`GET`, read only); the text of the answer is read by `CncPosition.parse`. */
     suspend fun cncPosition(machine: String): String = call("/work/machines/${q(machine)}/position")
 
@@ -680,10 +698,12 @@ open class Eh3dApi(
     suspend fun heldOrder(machine: String, route: String, body: String) { call("/work/machines/${q(machine)}/$route", "POST", body) }
 
     /** Releases the latch of an emergency stop or of a fault (an administrator); a plugin that does not latch has no such route and nothing is asked. Returns false when there was nothing to send. */
-    suspend fun releaseWork(machine: WorkMachine): Boolean {
-        val route = MachineSafety.releaseRoute(machine.plugin) ?: return false
-        call("/work/machines/${q(machine.id)}/$route", "POST", "{}")
-        return true
+    suspend fun releaseWork(machine: WorkMachine): Boolean = releaseWorkReply(machine) != null
+
+    /** The same release with the text of the answer (it may say that the printer was not restarted); null when there was nothing to send. */
+    suspend fun releaseWorkReply(machine: WorkMachine): String? {
+        val route = MachineSafety.releaseRoute(machine.plugin) ?: return null
+        return call("/work/machines/${q(machine.id)}/$route", "POST", "{}")
     }
 
     /** The contract of the settings of the server with the values in force (`GET /settings/contract`): administrators only, any other role is refused with 403. Answers the text of the reply. */

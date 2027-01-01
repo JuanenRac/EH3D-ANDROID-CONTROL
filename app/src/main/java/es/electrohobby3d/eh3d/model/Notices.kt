@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** One notice of the server: what happened to a job, and whether this person has read it. [at] is in seconds since 1970. */
-data class ServerNotice(val id: Long, val at: Long, val kind: String, val name: String, val machine: String, val read: Boolean)
+data class ServerNotice(val id: Long, val at: Long, val kind: String, val name: String, val machine: String, val read: Boolean, val sent: Boolean = true)
 
 /** What the page of the notices holds. [absent]: the server has no such list, or this login may not read it. */
 data class NoticeList(val items: List<ServerNotice> = emptyList(), val loaded: Boolean = false, val absent: Boolean = false) {
@@ -29,7 +29,7 @@ fun parseNotices(text: String): List<ServerNotice>? = runCatching {
         if (id <= 0) return@mapNotNull null
         val data = entry.optJSONObject("data") ?: JSONObject()
         fun word(key: String) = (data.opt(key) as? String).orEmpty()
-        ServerNotice(id, entry.optLong("at", 0), entry.optString("kind"), word("name"), word("machine"), entry.optBoolean("read"))
+        ServerNotice(id, entry.optLong("at", 0), entry.optString("kind"), word("name"), word("machine"), entry.optBoolean("read"), data.opt("sent") != false)
     }
 }.getOrNull()
 
@@ -37,7 +37,8 @@ fun parseNotices(text: String): List<ServerNotice>? = runCatching {
 fun readNoticesBody(ids: List<Long>): String = JSONObject().put("ids", JSONArray(ids)).toString()
 
 /** The sentence of a kind of notice, as the key of the tables of languages (the server writes its title in English only). */
-fun noticeSentence(kind: String): String = when (kind) {
+fun noticeSentence(kind: String, sent: Boolean = true): String = when (kind) {
+    "printer.heaters_off" -> if (sent) "Un calentador que quedó encendido se ha apagado." else "No se ha podido apagar un calentador que quedó encendido: revise la impresora."
     "job.waiting" -> "Un trabajo espera al operario."
     "job.done" -> "Un trabajo ha terminado."
     "job.failed" -> "Un trabajo ha fallado."

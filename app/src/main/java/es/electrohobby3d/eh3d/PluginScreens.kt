@@ -42,10 +42,10 @@ import es.electrohobby3d.eh3d.model.WorkJob
 import es.electrohobby3d.eh3d.model.WorkMachine
 
 /** What a button of the card asks a second time before it does anything. */
-private enum class Ask { Release, Cancel }
+private enum class Ask { Release, Cancel, HeaterOff }
 
-/** The question that waits for the second touch: what is asked and, for a job, which one. */
-private data class Pending(val ask: Ask, val job: WorkJob? = null)
+/** The question that waits for the second touch: what is asked and, for a job or a heater, which one. */
+private data class Pending(val ask: Ask, val job: WorkJob? = null, val heater: String = "")
 
 /** The word of an interlock that holds a machine. */
 fun interlockWord(interlock: Interlock): String = when (interlock) {
@@ -105,9 +105,13 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
             )
         }
         if (w.heaters.isNotEmpty()) Text(trf("Temperaturas (°C): %s", w.heaters.joinToString(" · ") { MachineSafety.heaterText(it) }), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
+        MachineSafety.heatersToSwitchOff(model.canOperate, w).forEach { heater ->
+            // with nothing running it goes at once; in the middle of a print it is asked once, because the print is lost
+            OutlinedButton({ if (busy) pending = Pending(Ask.HeaterOff, heater = heater) else model.heaterOff(w, heater) }, modifier = Modifier.fillMaxWidth()) { Text(trf("Apagar calentador %s", heater)) }
+        }
         MachineSafety.facts(w).forEach { (key, value) -> Text("$key: $value", color = Forge.Dim, style = MaterialTheme.typography.bodySmall) }
         if (MachineSafety.stopOnlyWithAll(model.canOperate, w)) Text(tr("Su usuario no puede cancelar el trabajo de esta máquina: use PARAR TODAS LAS MÁQUINAS."), color = Forge.Orange, style = MaterialTheme.typography.bodySmall)
-        if (MachineSafety.canStop(model.canOperate, w, w.id in model.stopUnconfirmed)) {
+        if (MachineSafety.canStop(model.canOperate, w)) {
             Button({ model.emergencyStopWork(w) }, modifier = Modifier.fillMaxWidth().then(with(ObscuredTouchPolicy) { Modifier.stopTouchZone() }), colors = ButtonDefaults.buttonColors(containerColor = Forge.Danger, contentColor = Forge.OnSignal)) { Text(tr("PARADA DE EMERGENCIA")) }
         }
         if (MachineSafety.canRelease(model.canAdmin, w)) {
@@ -177,6 +181,10 @@ fun WorkMachineCard(w: WorkMachine, model: Eh3dViewModel) {
     if (ask != null) {
         val job = ask.job
         when (ask.ask) {
+            Ask.HeaterOff -> AskAgain(
+                trf("Apagar calentador %s", ask.heater), tr("¿Apagar este calentador? La máquina está trabajando y la impresión puede estropearse."), tr("APAGAR"), tr("No apagar"), true,
+                onConfirm = { pending = null; model.heaterOff(w, ask.heater) }, onDismiss = { pending = null },
+            )
             Ask.Release -> AskAgain(
                 tr("Soltar el enclavamiento"), tr("¿Soltar el enclavamiento de esta máquina? Compruebe antes que es seguro volver a trabajar."), tr("SOLTAR"), tr("No soltar"), true,
                 onConfirm = { pending = null; context.withPhoneLock(model) { model.releaseWork(w) } }, onDismiss = { pending = null },

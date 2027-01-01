@@ -86,7 +86,7 @@ class PrepareTest {
     }
 
     @Test fun theDiametersAnExcellonFileDeclaresAreRead() {
-        val ncd = "M48\nINCH\nT1C0.8\nT02C1.0\nT3C.9\n%\nT1\nX1000Y1000\n"
+        val ncd = "M48\nMETRIC\nT1C0.8\nT02C1.0\nT3C.9\n%\nT1\nX1000Y1000\n"
         assertEquals(mapOf(1 to 0.8, 2 to 1.0, 3 to 0.9), Prepare.declaredDiameters(ncd))
         assertTrue(Prepare.declaredDiameters("%\nT01\nX1000Y1000\n").isEmpty())
     }
