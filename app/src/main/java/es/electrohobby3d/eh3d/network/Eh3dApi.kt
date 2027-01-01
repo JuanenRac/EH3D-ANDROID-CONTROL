@@ -696,10 +696,12 @@ open class Eh3dApi(
     suspend fun heldOrder(machine: String, route: String, body: String) { call("/work/machines/${q(machine)}/$route", "POST", body) }
 
     /** Releases the latch of an emergency stop or of a fault (an administrator); a plugin that does not latch has no such route and nothing is asked. Returns false when there was nothing to send. */
-    suspend fun releaseWork(machine: WorkMachine): Boolean {
-        val route = MachineSafety.releaseRoute(machine.plugin) ?: return false
-        call("/work/machines/${q(machine.id)}/$route", "POST", "{}")
-        return true
+    suspend fun releaseWork(machine: WorkMachine): Boolean = releaseWorkReply(machine) != null
+
+    /** The same release with the text of the answer (it may say that the printer was not restarted); null when there was nothing to send. */
+    suspend fun releaseWorkReply(machine: WorkMachine): String? {
+        val route = MachineSafety.releaseRoute(machine.plugin) ?: return null
+        return call("/work/machines/${q(machine.id)}/$route", "POST", "{}")
     }
 
     /** The contract of the settings of the server with the values in force (`GET /settings/contract`): administrators only, any other role is refused with 403. Answers the text of the reply. */

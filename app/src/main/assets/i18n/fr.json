@@ -917,5 +917,17 @@
  "REINICIAR": "REDÉMARRER",
  "No reiniciar": "Ne pas redémarrer",
  "Reinicio pedido. Compruebe en EH3D-STUDIO que se ha hecho: un trabajo en marcha lo impide.": "Redémarrage demandé. Vérifiez dans EH3D-STUDIO qu’il a eu lieu : un travail en cours l’empêche.",
- "El servidor no respondió: el reinicio puede haberse pedido. Compruébelo en EH3D-STUDIO antes de repetirlo.": "Le serveur n’a pas répondu : le redémarrage a peut-être été demandé. Vérifiez dans EH3D-STUDIO avant de recommencer."
+ "El servidor no respondió: el reinicio puede haberse pedido. Compruébelo en EH3D-STUDIO antes de repetirlo.": "Le serveur n’a pas répondu : le redémarrage a peut-être été demandé. Vérifiez dans EH3D-STUDIO avant de recommencer.",
+ "Datos del cabezal de hace %d s: no son actuales.": "Données de la tête d'il y a %d s : elles ne sont pas actuelles.",
+ "Sin vídeo desde hace %d s": "Pas de vidéo depuis %d s",
+ "El servidor no ha dado la lista de estas máquinas: se muestra la anterior.": "Le serveur n'a pas donné la liste de ces machines : la précédente est affichée.",
+ "El trabajo ha fallado.": "Le travail a échoué.",
+ "La máquina está en alarma o en error: mírela.": "La machine est en alarme ou en erreur : allez la voir.",
+ "PARADA AÚN SIN RESPUESTA: %s no ha contestado. No espere: use ya la parada física de la máquina.": "ARRÊT TOUJOURS SANS RÉPONSE : %s n’a pas répondu. N’attendez pas : utilisez tout de suite l’arrêt physique de la machine.",
+ "La parada de todas NO ha dado resultado y la app no conocía ninguna máquina: no se ha podido pedir ninguna parada. Use la parada física de cada máquina.": "L’arrêt général n’a donné AUCUN résultat et l’application ne connaissait aucune machine : aucun arrêt n’a pu être demandé. Utilisez l’arrêt physique de chaque machine.",
+ "La orden de detener la impresión puede no haber llegado a la impresora. Mírela y deténgala en su pantalla si sigue imprimiendo.": "L'ordre d'arrêter l'impression n'est peut-être pas arrivé à l'imprimante. Regardez-la et arrêtez-la sur son écran si elle imprime encore.",
+ "El enclavamiento se ha soltado, pero la impresora NO se ha reiniciado: %s": "Le verrouillage a été levé, mais l’imprimante N’a PAS été redémarrée : %s",
+ "El servidor no respondió: el trabajo puede haberse creado. Mire la lista de trabajos antes de repetirlo.": "Le serveur n’a pas répondu : la tâche a peut-être été créée. Regardez la liste des tâches avant de la recommencer.",
+ "El servidor no respondió: el cambio puede haber llegado. Los ajustes se vuelven a leer.": "Le serveur n’a pas répondu : la modification est peut-être arrivée. Les réglages sont relus.",
+ "Empareje este servidor con el código QR de Studio: su certificado es de una autoridad propia y este teléfono aún no lo conoce.": "Associez ce serveur avec le code QR de Studio : son certificat vient d’une autorité propre et ce téléphone ne le connaît pas encore."
 }

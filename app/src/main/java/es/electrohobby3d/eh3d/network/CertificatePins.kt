@@ -128,6 +128,7 @@ object ServerTrust {
 
     @Volatile private var store: PinStore? = null
     @Volatile private var mismatchHost: String? = null
+    @Volatile private var unpairedHost: String? = null
     @Volatile private var renewed: RenewedCertificate? = null
     /** Told of a new certificate that waits for the person; called from the thread of the connection. */
     @Volatile var onRenewed: ((RenewedCertificate) -> Unit)? = null
@@ -164,6 +165,9 @@ object ServerTrust {
 
     /** True once after a connection was refused because the certificate did not match the pin (or came from an authority nobody paired). */
     fun takeMismatch(): Boolean { val had = mismatchHost != null; mismatchHost = null; return had }
+
+    /** True once after a connection was refused because nobody paired the authority of its certificate and nothing was kept for that server: it has to be paired, nothing changed. */
+    fun takeUnpaired(): Boolean { val had = unpairedHost != null; unpairedHost = null; return had }
 
     /** The person accepted [shown]: true when it is still the certificate that waits, and its key is kept. */
     fun acceptRenewed(shown: RenewedCertificate): Boolean {
@@ -212,7 +216,9 @@ object ServerTrust {
                 }
                 val decision = pins.decide(host, hashes, systemTrusts, verified)
                 if (!pins.take(host, decision, systemTrusts)) {
-                    mismatchHost = host
+                    mismatchHost = null
+                    unpairedHost = null
+                    if (decision is PinDecision.UnknownAuthority) unpairedHost = host else mismatchHost = host
                     if (decision is PinDecision.Renewed) RenewedCertificate(host, decision.pin).let { renewed = it; onRenewed?.invoke(it) }
                     throw CertificateException("the certificate of the server is not the one paired")
                 }

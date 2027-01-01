@@ -43,6 +43,9 @@ data class BambuOrders(val lightFan: Boolean = false, val temperature: Boolean =
         }
 
         fun printBody(action: String): String = JSONObject().put("action", action).put("confirm", true).toString()
+
+        /** The key under which an order is held while it is on its way: the stop of a print has its own, so a pause with no answer never holds it back. */
+        fun gateKey(machine: String, order: String, body: String): String = "bambu $machine " + (if (order == "print" && body == printBody("stop")) "stop" else order)
     }
 }
 

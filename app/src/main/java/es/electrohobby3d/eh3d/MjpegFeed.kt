@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import es.electrohobby3d.eh3d.model.stalledVideoS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -52,9 +53,13 @@ fun MjpegFeed(url: String, modifier: Modifier = Modifier, sampleSize: Int = 1, r
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
+    var lastFrameMs by remember(url) { mutableStateOf(0L) }
+    var cut by remember(url) { mutableStateOf(false) }
     val feed by produceState<MjpegState>(MjpegState.Loading, url, inSight) {
         if (!inSight) return@produceState
         value = MjpegState.Loading
+        lastFrameMs = 0L
+        cut = false
         val backoff = Backoff()
         var shown: Bitmap? = null
         var spare: Bitmap? = null
@@ -77,7 +82,7 @@ fun MjpegFeed(url: String, modifier: Modifier = Modifier, sampleSize: Int = 1, r
                             val options = BitmapFactory.Options().apply { inSampleSize = sampleSize.coerceIn(1, 8); inMutable = true; inBitmap = spare }
                             val bitmap = try { BitmapFactory.decodeByteArray(frame, 0, frame.size, options) }
                                 catch (_: IllegalArgumentException) { options.inBitmap = null; BitmapFactory.decodeByteArray(frame, 0, frame.size, options) }   // a spare of another size cannot be reused
-                            if (bitmap != null) { spare = shown; shown = bitmap; value = MjpegState.Frame(bitmap); backoff.succeeded() }
+                            if (bitmap != null) { spare = shown; shown = bitmap; value = MjpegState.Frame(bitmap); lastFrameMs = android.os.SystemClock.elapsedRealtime(); cut = false; backoff.succeeded() }
                         }
                     }
                 } catch (error: Exception) {
@@ -85,11 +90,16 @@ fun MjpegFeed(url: String, modifier: Modifier = Modifier, sampleSize: Int = 1, r
                     if (value !is MjpegState.Frame) value = MjpegState.Failure(error.message ?: tr("Vídeo no disponible"))
                 } finally { connection?.disconnect() }   // whatever happened (a cancelled screen, a lost connection), the socket is closed
                 if (!isActive) break
+                cut = true   // the stream has ended: the picture on screen is the last one
                 backoff.failed()
                 if (value is MjpegState.Loading) value = MjpegState.Failure(tr("No llegan imágenes"))
                 kotlinx.coroutines.delay(backoff.delayMs)
             }
         }
+    }
+    // the clock is looked at every second: a stream that stops sending says nothing by itself
+    val nowMs by produceState(android.os.SystemClock.elapsedRealtime()) {
+        while (true) { kotlinx.coroutines.delay(1_000); value = android.os.SystemClock.elapsedRealtime() }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         when (val current = feed) {
@@ -102,6 +112,9 @@ fun MjpegFeed(url: String, modifier: Modifier = Modifier, sampleSize: Int = 1, r
                 drawImage(image, dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - width) / 2).toInt(), ((size.height - height) / 2).toInt()),
                     dstSize = androidx.compose.ui.unit.IntSize(width.toInt(), height.toInt()))
             }
+        }
+        if (feed is MjpegState.Frame) stalledVideoS(lastFrameMs, nowMs, cut)?.let { seconds ->
+            Text(trf("Sin vídeo desde hace %d s", seconds), Modifier.align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.surface), color = MaterialTheme.colorScheme.error)
         }
     }
 }

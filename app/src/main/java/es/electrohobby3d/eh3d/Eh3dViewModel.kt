@@ -71,6 +71,7 @@ import es.electrohobby3d.eh3d.model.NodeVersion
 import es.electrohobby3d.eh3d.model.UpdateNodeInfo
 import es.electrohobby3d.eh3d.model.keepsDetail
 import es.electrohobby3d.eh3d.model.mayHaveArrived
+import es.electrohobby3d.eh3d.model.BambuOrders
 import es.electrohobby3d.eh3d.model.mayOrder
 import es.electrohobby3d.eh3d.model.withDetail
 import es.electrohobby3d.eh3d.model.PolicySwitch
@@ -98,6 +99,14 @@ import es.electrohobby3d.eh3d.model.StopAnswer
 import es.electrohobby3d.eh3d.model.StopKind
 import es.electrohobby3d.eh3d.model.noteOfStop
 import es.electrohobby3d.eh3d.model.stopLostText
+import es.electrohobby3d.eh3d.model.SLOW_STOP_MS
+import es.electrohobby3d.eh3d.model.slowStopText
+import es.electrohobby3d.eh3d.model.stopFailureLine
+import es.electrohobby3d.eh3d.model.printerNotReset
+import es.electrohobby3d.eh3d.model.pluginListGone
+import es.electrohobby3d.eh3d.model.workNotices
+import es.electrohobby3d.eh3d.model.workStates
+import es.electrohobby3d.eh3d.model.readingIsOld
 import es.electrohobby3d.eh3d.model.anyJobGoingOn
 import es.electrohobby3d.eh3d.model.fleetNotices
 import es.electrohobby3d.eh3d.model.fleetStates
@@ -509,6 +518,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         codeAsked = false
         twoStep = TwoStepUi()
         fleet = Fleet.EMPTY
+        lastWorkStates = emptyMap(); workStale = false
         job = null; head = null; jobs = emptyList()
         notices = NoticeList(); sessionList = emptyList(); workMachines = emptyList(); pnpNodes = emptyList(); nodeVersions = emptyList(); workJobs = emptyList(); workChecks = emptyMap(); switches = emptyList(); forgetNodeUpdates(); forgetRestart(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE
         stack.clear(); stack.add(Page.Home)
@@ -705,15 +715,31 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         if (answer.kind == StopKind.Stopped) stopUnconfirmed = stopUnconfirmed - machineId else if (answer.kind != StopKind.Idle) stopUnconfirmed = stopUnconfirmed + machineId
     }
 
+    /** While a stop has no answer the screen says so after a few seconds; [endSlowStop] takes the line back when the answer or the failure is there. */
+    private fun watchSlowStop(machineId: String, machineName: String): Task = viewModelScope.launch {
+        delay(SLOW_STOP_MS)
+        stopLost = stopLost + (machineId to slowStopText(machineName))
+    }
+
+    private fun endSlowStop(watch: Task, machineId: String, machineName: String) {
+        watch.cancel()
+        if (stopLost[machineId] == slowStopText(machineName)) stopLost = stopLost - machineId
+    }
+
     /** The emergency stop of a machine of a plugin: one touch, no question. It says only what the server says of it: stopped, sent and not confirmed, or not delivered. */
     fun emergencyStopWork(machine: WorkMachine) {
+        val slow = watchSlowStop(machine.id, machine.name)
         viewModelScope.launch {
             try {
                 var answer: StopAnswer? = null
-                if (api.emergencyStopWork(machine) { answer = it }) answer?.let { tellStop(machine.id, machine.name, it) }
+                val sent = api.emergencyStopWork(machine) { answer = it }
+                endSlowStop(slow, machine.id, machine.name)
+                if (sent) answer?.let { tellStop(machine.id, machine.name, it) }
             } catch (error: ApiException) {
+                endSlowStop(slow, machine.id, machine.name)
                 stopNotes = stopNotes.filter { it.machineId != machine.id }
                 stopUnconfirmed = stopUnconfirmed + machine.id
+                stopFailureLine(machine.name, error.status, error.unauthorized, error.code)?.let { stopLost = stopLost + (machine.id to it) }
                 message = if (error.unauthorized || error.status == 0 || error.status >= 500) tr("La orden de parada NO ha llegado al servidor. Use la parada física de la máquina.") else errorText(error)
                 if (error.unauthorized) signOutQuietly()
             }
@@ -783,7 +809,13 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun holdUp() { holdTask?.cancel() }
 
     /** One order to a Bambu printer, sent once; the screen has asked twice for the ones that heat, pause or stop. */
-    fun bambuOrder(machine: WorkMachine, name: String, body: String) = order("bambu ${machine.id} $name") { api.bambuOrder(machine.id, name, body); message = tr("Orden enviada.") }
+    fun bambuOrder(machine: WorkMachine, name: String, body: String) {
+        val stops = body == BambuOrders.printBody("stop")
+        val lost: (ApiException) -> String = { error ->
+            if (stops && (error.status == 0 || error.status >= 500)) tr("La orden de detener la impresión puede no haber llegado a la impresora. Mírela y deténgala en su pantalla si sigue imprimiendo.") else orderError(error)
+        }
+        order(BambuOrders.gateKey(machine.id, name, body), lost) { api.bambuOrder(machine.id, name, body); message = tr("Orden enviada.") }
+    }
 
     /** Adjusts the laser job that runs on a machine, sent once: the screen checked the percents against the bounds of the server and the ceiling of the phone, and the server decides in the end. */
     fun laserAdjust(machine: WorkMachine, body: String) = order("laser ${machine.id} adjust") {
@@ -792,7 +824,11 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Releases the latch of a machine of a plugin (an administrator; the screen has asked twice). */
-    fun releaseWork(machine: WorkMachine) = act { if (api.releaseWork(machine)) message = tr("Se ha soltado el enclavamiento.") }
+    fun releaseWork(machine: WorkMachine) = order("release ${machine.id}") {
+        val answer = api.releaseWorkReply(machine) ?: return@order
+        val why = printerNotReset(answer)
+        message = if (why != null) trf("El enclavamiento se ha soltado, pero la impresora NO se ha reiniciado: %s", why) else tr("Se ha soltado el enclavamiento.")
+    }
 
     fun cancelWorkJob(id: String) = act { api.cancelWorkJob(id) }
 
@@ -1262,9 +1298,11 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                     SaveResult.NeedsWeakConfirm -> onWeak()
                     SaveResult.NeedsIdentity -> onIdentity()
                     is SaveResult.Refused -> if (result.error.unauthorized) signOutQuietly() else {
-                        val text = errorText(result.error)
+                        val unknown = mayHaveArrived(result.error.status, result.error.neverSent)
+                        val text = if (unknown) tr("El servidor no respondió: el cambio puede haber llegado. Los ajustes se vuelven a leer.") else errorText(result.error)
                         settingsNotes = settingsNotes + (setting.key to SettingNote(false, text))
                         message = text
+                        if (unknown) loadSettings()
                     }
                 }
             } finally { settingsBusy = null }
@@ -1303,6 +1341,12 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     fun retryNow() { if (phase == Phase.SignedIn) poll() }
     fun dismissStopNote(machineId: String) { stopNotes = stopNotes.filter { it.machineId != machineId } }
     private fun clock(): Long = android.os.SystemClock.elapsedRealtime()
+
+    private var headAtMs by mutableStateOf(0L)
+    private var headFailed by mutableStateOf(false)
+    /** Whether the readings of the head on screen may no longer be shown as current, at [nowMs] of the steady clock. */
+    fun headOld(nowMs: Long): Boolean = readingIsOld(headAtMs, headFailed, nowMs)
+    fun headAgeS(nowMs: Long): Long = ((nowMs - headAtMs) / 1000).coerceAtLeast(0)
     fun setVisible(value: Boolean) { visible = value; if (!value) { stopListening(); handUnlocked = emptySet(); withoutLock = null }; if (value && phase == Phase.SignedIn) poll() }
 
     // ---- the pages
@@ -1382,7 +1426,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                         val d = try { api.allowDollar(p.id) } catch (error: ApiException) { if (error.unauthorized) throw error else null }
                         if (page == p) { spindleLooked = true; spindle = s; dollarAllowed = d }
                     }
-                    if (!noHead) try { val h = api.head(p.id); if (page == p) head = h } catch (error: ApiException) { if (error.code == "no_head" && page == p) { noHead = true; head = null } }
+                    if (!noHead) try { val h = api.head(p.id); if (page == p) { head = h; headAtMs = clock(); headFailed = false } } catch (error: ApiException) { if (page == p) { if (error.code == "no_head") { noHead = true; head = null } else headFailed = true } }
                     val list = api.jobs(p.id)
                     if (page == p) jobs = list
                 }
@@ -1391,10 +1435,18 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 Page.Notices -> notices = readNotices()
                 Page.Home -> {
                     readRestart()
-                    workMachines = try { api.workMachines() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workMachines else emptyList() }   // a server without plugins has none
-                    pnpNodes = if (workMachines.any { it.plugin == "pnp" }) (try { api.pnpNodes() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) pnpNodes else emptyList() }) else emptyList()   // 501 while the nodes are off
-                    nodeVersions = if (workMachines.isNotEmpty()) (try { api.nodeVersions() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) nodeVersions else emptyList() }) else emptyList()
-                    if (workMachines.isNotEmpty()) workJobs = try { api.workJobs() } catch (error: ApiException) { if (error.unauthorized) throw error else if (error.status == 0) workJobs else emptyList() }
+                    var kept = false
+                    // a list is emptied only when the answer says there is nothing to list; with any other refusal what was known stays and is told as old
+                    suspend fun <T> list(before: List<T>, read: suspend () -> List<T>): List<T> = try { read() } catch (error: ApiException) {
+                        if (error.unauthorized) throw error
+                        if (pluginListGone(error.status)) emptyList() else { kept = true; before }
+                    }
+                    workMachines = list(workMachines) { api.workMachines() }   // a server without plugins has none
+                    pnpNodes = if (workMachines.any { it.plugin == "pnp" }) list(pnpNodes) { api.pnpNodes() } else emptyList()   // 501 while the nodes are off
+                    nodeVersions = if (workMachines.isNotEmpty()) list(nodeVersions) { api.nodeVersions() } else emptyList()
+                    if (workMachines.isNotEmpty()) workJobs = list(workJobs) { api.workJobs() }
+                    workStale = kept
+                    if (!kept) raiseWork()
                     workChecks = readWorkChecks()
                     printers = try { PrinterListing(PrinterView.Listed, api.printers()) } catch (error: ApiException) { if (error.unauthorized) throw error else printersAfterFailure(printers, error.status, error.code) }
                     printerWords = if (printers.view == PrinterView.Listed) readPrinterWords(printers.printers) else emptyMap()
@@ -1443,13 +1495,24 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         return out
     }
 
-    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); notices = NoticeList(); forgetNodeUpdates(); forgetRestart(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
+    private fun signOutQuietly() { FleetWatch.cancel(getApplication()); LiveListen.stop(getApplication()); api.token = ""; login = null; twoStep = TwoStepUi(); lastWorkStates = emptyMap(); workStale = false; notices = NoticeList(); forgetNodeUpdates(); forgetRestart(); forgetLots(); forgetRecords(); printers = PrinterListing.HIDDEN; printerWords = emptyMap(); folder = FolderListing.IDLE; phase = Phase.SignedOut; poller?.cancel(); stopListening() }
 
     /** A machine that stops, finishes or waits for the operator is told in a notice, once. */
     private fun raise(now: Fleet) {
         if (!LiveListen.running) for (n in fleetNotices(lastStates, now)) Notifier.showNotice(getApplication(), n)
         if (anyJobGoingOn(now)) LiveListen.start(getApplication())
         lastStates = fleetStates(now)
+    }
+
+    private var lastWorkStates: Map<String, String> = emptyMap()
+    /** The server did not give a list of the machines of the plugins: the one on screen is the one of before. */
+    var workStale by mutableStateOf(false)
+        private set
+
+    /** The same as [raise] for the jobs and the alarms of the machines of the plugins. */
+    private fun raiseWork() {
+        for (n in workNotices(lastWorkStates, workJobs, workMachines)) Notifier.showNotice(getApplication(), n)
+        lastWorkStates = workStates(workJobs, workMachines)
     }
 
     // ---- what the buttons do
@@ -1462,12 +1525,12 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     private val orders = OrderGate(::clock)
 
     /** An order that sets a machine going: sent once, and one with no answer says that it may have arrived. */
-    private fun order(key: String, work: suspend () -> Unit) {
+    private fun order(key: String, onError: (ApiException) -> String = { orderError(it) }, work: suspend () -> Unit) {
         if (!orders.take(key)) return
         viewModelScope.launch {
             var taken = false
             try { work(); taken = true; refresh() }
-            catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else { message = orderError(error); refresh() } }
+            catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else { message = onError(error); refresh() } }
             finally { orders.done(key, taken) }
         }
     }
@@ -1490,6 +1553,9 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
     /** The server gave no report: the machines were asked one by one and nothing is confirmed. */
     var stopAllFailed by mutableStateOf(false)
         private set
+    /** Whether the failed stop of all had at least one machine to ask one by one. */
+    var stopAllAskedEach by mutableStateOf(true)
+        private set
 
     fun dismissStopAll() { stopAll = null; stopAllFailed = false }
 
@@ -1511,6 +1577,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: ApiException) {
                 bench.forEach { m -> emergencyStop(m.id) }
                 others.forEach { w -> emergencyStopWork(w) }
+                stopAllAskedEach = bench.isNotEmpty() || others.isNotEmpty()
                 stopAllFailed = true
             } finally { stopAllWaiting = false }
             refreshNow()
@@ -1519,11 +1586,17 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
 
     /** A stop: the note says what the server answered and follows the fleet; when it does not get there the person is told plainly that the machine was NOT stopped. */
     private fun stopping(machineId: String, work: suspend () -> StopAnswer) {
+        val name = fleet.machine(machineId)?.name ?: machineId
+        val slow = watchSlowStop(machineId, name)
         viewModelScope.launch {
             try {
-                tellStop(machineId, fleet.machine(machineId)?.name ?: machineId, work())
+                val answer = work()
+                endSlowStop(slow, machineId, name)
+                tellStop(machineId, name, answer)
                 refresh()
             } catch (error: ApiException) {
+                endSlowStop(slow, machineId, name)
+                stopFailureLine(name, error.status, error.unauthorized, error.code)?.let { stopLost = stopLost + (machineId to it) }
                 // A stop that did not get there is said plainly in every case, also when the session is the reason.
                 stopNotes = stopNotes.filter { it.machineId != machineId }
                 stopUnconfirmed = stopUnconfirmed + machineId
@@ -1764,7 +1837,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 message = tr("El archivo está retenido en la cola. Solo se puede iniciar en Studio o en el panel de la máquina.")
                 refresh()
             } catch (error: ApiException) {
-                if (error.unauthorized) signOutQuietly() else message = prepareError(error)
+                if (error.unauthorized) signOutQuietly() else { message = sendError(error); refresh() }
             } catch (_: Exception) { message = tr("No se pudo leer el archivo.") }
         }
     }
@@ -1779,7 +1852,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 message = tr("El archivo está retenido en la cola. Solo se puede iniciar en Studio o en el panel de la máquina.")
                 refresh()
             } catch (error: ApiException) {
-                if (error.unauthorized) signOutQuietly() else message = prepareError(error)
+                if (error.unauthorized) signOutQuietly() else { message = sendError(error); refresh() }
             } catch (_: Exception) { message = tr("No se pudo leer el archivo.") }
         }
     }
@@ -1840,10 +1913,14 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
                 refresh()
             } catch (error: ApiException) {
                 if (error.unauthorized) signOutQuietly()
-                else message = prepareError(error) + if (made > 0) " " + tr("Lo que ya se creó queda listo en la pestaña Trabajos.") else ""
+                else { message = sendError(error) + if (made > 0) " " + tr("Lo que ya se creó queda listo en la pestaña Trabajos.") else ""; refresh() }
             } finally { prepare = prepare.copy(busy = false) }
         }
     }
+
+    /** A request that makes a job and got no answer may have made it: said as that, so the queue is looked at before it is repeated. */
+    private fun sendError(error: ApiException): String =
+        if (mayHaveArrived(error.status, error.neverSent)) tr("El servidor no respondió: el trabajo puede haberse creado. Mire la lista de trabajos antes de repetirlo.") else prepareError(error)
 
     private fun prepareError(error: ApiException): String = when (error.code) {
         "too_big" -> tr("El archivo es demasiado grande.")
@@ -1885,6 +1962,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         listOfNotNull(ServerErrors.text(error.code, Tr.language), error.message?.takeIf { it != error.code }).joinToString(" ").ifBlank { error.code }
 
     private fun errorText(error: ApiException): String = when {
+        error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeUnpaired() -> tr("Empareje este servidor con el código QR de Studio: su certificado es de una autoridad propia y este teléfono aún no lo conoce.")
         error.status == 0 && es.electrohobby3d.eh3d.network.ServerTrust.takeMismatch() -> tr("El certificado del servidor no es el que se guardó la primera vez: no se conecta.")
         error.status == 0 -> tr("No se alcanza el servidor. Compruebe la dirección y que el teléfono está en la misma red.")
         error.code == "totp_required" -> tr("Introduzca el código de su aplicación de autenticación.")

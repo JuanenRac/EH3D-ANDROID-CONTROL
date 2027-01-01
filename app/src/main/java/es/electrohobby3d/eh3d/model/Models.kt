@@ -62,7 +62,7 @@ data class Fleet(val machines: List<FleetMachine>, val idle: Int, val busy: Int,
 }
 
 /** What a change in the fleet tells the operator: a machine that now waits for the operator, or one whose job ended or stopped. */
-enum class NoticeKind { Waiting, Ended }
+enum class NoticeKind { Waiting, Ended, Failed, Alarm }
 
 data class Notice(val machineId: String, val machineName: String, val kind: NoticeKind)
 

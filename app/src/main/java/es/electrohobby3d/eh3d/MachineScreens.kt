@@ -196,14 +196,21 @@ fun HeadCard(model: Eh3dViewModel, machineId: String) {
     Card(accent = Forge.Blue) {
         Title(tr("Cabezal de taladrado"))
         if (head == null) { Text(tr("Sin datos del nodo del cabezal."), color = Forge.Dim); return@Card }
+        // the age goes on counting while nothing new arrives, so the clock is looked at every second
+        val nowMs by androidx.compose.runtime.produceState(android.os.SystemClock.elapsedRealtime()) {
+            while (true) { kotlinx.coroutines.delay(1_000); value = android.os.SystemClock.elapsedRealtime() }
+        }
+        val old = model.headOld(nowMs)
+        if (old) Text(trf("Datos del cabezal de hace %d s: no son actuales.", model.headAgeS(nowMs)), color = Forge.Orange)
         if (head.camera) Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(6.dp))) { MjpegFeed(model.streamUrl(machineId), Modifier.fillMaxSize(), sampleSize = 1, resolve = model.resolveStream) }
         else Text(tr("La cámara del cabezal está apagada."), color = Forge.Dim)
         LightRow(model, machineId, head)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(if (head.rpmSensor) "%.0f".format(head.rpm) else "-", tr("rpm"), modifier = Modifier.weight(1f))
+            Tile(if (head.rpmSensor && !old) "%.0f".format(head.rpm) else "-", tr("rpm"), modifier = Modifier.weight(1f))
             val hot = head.heat != "ok"
-            Tile(head.tempC?.let { "%.1f °C".format(it) } ?: "-", tr("temperatura"), Modifier.weight(1f), if (head.heat == "critical") Forge.Danger else if (hot) Forge.Orange else Forge.Text)
-            Tile(if (head.protectOpen) tr("abierta") else tr("cerrada"), tr("protección"), Modifier.weight(1f), if (head.protectOpen) Forge.Orange else Forge.Green)
+            Tile(head.tempC?.let { "%.1f °C".format(it) } ?: "-", tr("temperatura"), Modifier.weight(1f), if (head.heat == "critical") Forge.Danger else if (hot) Forge.Orange else if (old) Forge.Dim else Forge.Text)
+            // an old reading never says that the guard is closed
+            Tile(if (head.protectOpen) tr("abierta") else if (old) "-" else tr("cerrada"), tr("protección"), Modifier.weight(1f), if (head.protectOpen) Forge.Orange else if (old) Forge.Dim else Forge.Green)
         }
         if (head.laser) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton({ model.measureTable(machineId) }, enabled = model.canOperate) { Text(tr("Medir la mesa")) }

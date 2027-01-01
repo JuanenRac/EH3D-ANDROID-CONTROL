@@ -42,15 +42,6 @@ The iPhone app (EH3D-IOS-CONTROL) is a port of this one: whatever one app learns
 | Saving a file of a Bambu Lab printer | The place is chosen first ("create document") and the file is written there as it arrives; a download that fails removes the document | The file is downloaded to a temporary folder first and then moved where the Files mover says; the folder is removed afterwards |
 * The camera that reads the QR code of Studio for the pairing: on Android an activity of the library ZXing Android Embedded (the app asks for the camera only when the person presses the button, and a phone without a camera pastes the text); on the iPhone the scanner of the system (VisionKit, `DataScannerViewController`, where the phone supports it). In both the code only fills the box, and Emparejar still checks that it names this server. The steps and feed of a jog and the power and length of a test fire are settings of both apps (More), 0.1 / 1 / 10 mm, 600 mm/min and 1 % for 0.2 s by default; the server keeps its own tops.
 
-## In the iPhone app first, to be ported to Android
-
-These are not differences of the system. The check of parity lists their phrases apart (`_TO_PORT` in `tools/check_app_parity.py`) until the Android app has them.
-
-* Old data is told as old: the age of the readings of a head, the seconds without video and the list of machines of the plugins that could not be read again.
-* The notices of a job of the queue that failed and of a machine in alarm.
-* A stop with no answer after some seconds, a stop of all with no machine to ask, a print stop and a release of the latch whose effect is not certain.
-* A lost answer to a job or a setting, and a server that is not paired yet.
-
 ## Not there in either app yet
 
 * Anything about the 3D printers but reading them: registering, changing and removing them is done on the server, nothing can be sent to a printer, there is no notice when a print finishes or fails, and the list is not updated by the `printer` event of the websocket.

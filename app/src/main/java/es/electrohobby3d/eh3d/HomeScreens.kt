@@ -157,6 +157,7 @@ fun HomePage(model: Eh3dViewModel) {
         model.restartWaiting?.let { waiting -> item { RestartWaitingCard(model, waiting) } }
         if (fleet.machines.isEmpty()) item { Card { Text(if (model.offline) tr("Sin conexión con el servidor.") else tr("El servidor no tiene máquinas todavía. Se añaden desde EH3D-STUDIO."), color = Forge.Dim) } }
         items(fleet.machines, key = { it.id }) { m -> MachineCard(m) { model.open(Page.Machine(m.id)) } }
+        if (model.workStale) item { Text(tr("El servidor no ha dado la lista de estas máquinas: se muestra la anterior."), color = Forge.Orange, style = MaterialTheme.typography.bodyMedium) }
         if (model.workMachines.isNotEmpty()) {
             item { Title(tr("Otras máquinas")) }
             items(model.workMachines, key = { "work-" + it.id }) { w -> WorkMachineCard(w, model) }
@@ -234,7 +235,11 @@ fun StopAllResult(model: Eh3dViewModel) {
     val bad = model.stopAllFailed || report?.needsAttention == true
     Column(Modifier.fillMaxWidth().background((if (bad) Forge.Danger else Forge.Green).copy(alpha = 0.2f)).heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
         Text(tr("Resultado de la parada de todas"), color = Forge.Text, style = MaterialTheme.typography.titleSmall)
-        if (model.stopAllFailed) Text(tr("El servidor no ha dado el resultado de la parada de todas. Se ha pedido la parada máquina por máquina y nada está confirmado: mire cada máquina y use su parada física."), color = Forge.Danger, style = MaterialTheme.typography.bodyMedium)
+        if (model.stopAllFailed) Text(
+            if (model.stopAllAskedEach) tr("El servidor no ha dado el resultado de la parada de todas. Se ha pedido la parada máquina por máquina y nada está confirmado: mire cada máquina y use su parada física.")
+            else tr("La parada de todas NO ha dado resultado y la app no conocía ninguna máquina: no se ha podido pedir ninguna parada. Use la parada física de cada máquina."),
+            color = Forge.Danger, style = MaterialTheme.typography.bodyMedium,
+        )
         if (report != null) {
             if (report.machines.isEmpty()) Text(tr("El servidor no tiene ninguna máquina que pueda parar."), color = Forge.Text, style = MaterialTheme.typography.bodySmall)
             report.machines.forEach { m ->

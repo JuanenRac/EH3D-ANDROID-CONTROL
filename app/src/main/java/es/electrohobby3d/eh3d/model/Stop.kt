@@ -58,6 +58,23 @@ fun stopLostText(machineName: String, answer: StopAnswer): String? {
     return if (answer.detail.isEmpty()) text else "$text (${answer.detail})"
 }
 
+/** The red line of a stop whose request failed: with no answer, an error of the server, another service on that address or a session that ended, the machine may still move. */
+fun stopFailureLine(machineName: String, status: Int, unauthorized: Boolean, code: String): String? =
+    if (unauthorized || status == 0 || status >= 500 || code == "bad_json") stopLostText(machineName, StopAnswer(StopKind.NoAnswer)) else null
+
+/** How long a stop may take with no answer before the screen says so. */
+const val SLOW_STOP_MS = 3_000L
+
+/** The line of a stop that has had no answer for a while. */
+fun slowStopText(machineName: String): String = trf("PARADA AÚN SIN RESPUESTA: %s no ha contestado. No espere: use ya la parada física de la máquina.", machineName)
+
+/** Why the printer was not restarted when the latch was released, when the answer of the release says so; null otherwise. */
+fun printerNotReset(text: String): String? {
+    val json = try { JSONObject(text) } catch (_: JSONException) { return null }
+    if (json.opt("printer_reset") != false) return null
+    return (if (json.isNull("why")) "" else json.optString("why")).take(200)
+}
+
 /** What the screen says of a note of a stop. */
 fun stopNoteText(note: StopNote): String = when (note.outcome) {
     StopOutcome.Sent -> trf("Parada enviada a %s, sin confirmar: mire la máquina.", note.machineName)

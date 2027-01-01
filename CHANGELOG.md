@@ -6,7 +6,17 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
-- **The check of parity with the iPhone app lists the fixes that only the iPhone app has so far, to be ported, and the shared case of the unit of a drill file expects the sentence of the server** (nothing changes in the app).
+- **The shared case of the unit of a drill file expects the sentence of the server** (nothing changes in the app).
+- **Old data is told as old (this and the following fixes are tested only as rules; not tried on a phone, a server, a printer or a machine):** a head node that stops answering has its readings told with their age and never says that the guard is closed; a camera whose pictures stop says for how long.
+- **A server error no longer removes the machines of the plugins:** only an answer that says there is nothing (403, 404, 501) empties their lists; after any other one the known list stays, said to be the previous one.
+- **The jobs and alarms of the machines of the plugins are notified while the app is open:** a job of the queue that ends or fails and a machine in alarm or in error.
+- **A stop that has no answer after 3 seconds says so**, while it goes on waiting, and one that failed on the way keeps a red line of its own machine. A stop of all that knew no machine to ask says that no stop could be asked.
+- **The stop of a Bambu Lab print is sent also while a pause waits for its answer**, and says plainly when it may not have arrived.
+- **A release of the latch that did not restart the printer says so**, and it is sent only once.
+- **A job whose answer was lost may exist:** the app says to look at the list of jobs before repeating it, and reads it again.
+- **A setting whose answer was lost** is said to be unknown and the settings are read again.
+- **A server that is not paired yet** is told apart from one whose certificate changed.
+- **The copies of the settings contract, the job warnings and the refusals follow the server**, with the sentences of `course_unknown` and `token_needed` in the eight languages.
 
 ### Changed
 
