@@ -10,6 +10,10 @@ package es.electrohobby3d.eh3d
 import es.electrohobby3d.eh3d.model.HeadOff
 import es.electrohobby3d.eh3d.model.HeadOn
 import es.electrohobby3d.eh3d.model.mayWithdraw
+import es.electrohobby3d.eh3d.model.dispenserPhaseText
+import es.electrohobby3d.eh3d.model.headFailureText
+import es.electrohobby3d.eh3d.model.headPowerValid
+import org.junit.Assert.assertNotEquals
 import es.electrohobby3d.eh3d.model.parseHeadCheck
 import es.electrohobby3d.eh3d.model.parseHeadOutputs
 import es.electrohobby3d.eh3d.model.parseMaterialTests
@@ -96,6 +100,26 @@ class ServerRecordsTest {
         assertEquals(listOf("HEAD-T02"), failed.failed)
         assertEquals(listOf("busy"), parseHeadCheck("""{"selftest":{"ok":false,"ran":false,"why":"busy","checks":[]}}""")!!.failed)
         assertNull(parseHeadCheck("{}"))
+    }
+
+    @Test fun `the phase of the dispenser and what a check did not pass are told in words`() {
+        Tr.useTable("es", emptyMap())
+        for (phase in listOf("idle", "pulsing", "retracting", "priming")) assertNotEquals(phase, dispenserPhaseText(phase))
+        assertEquals("a word of a newer head", dispenserPhaseText("a word of a newer head"))
+        for (n in 1..5) {
+            val text = headFailureText("HEAD-T0$n")
+            assertTrue(text, text.length > "HEAD-T0$n".length + 3 && text.endsWith("(HEAD-T0$n)"))
+        }
+        for (why in listOf("safe_state", "busy", "fault", "stopped")) assertNotEquals(why, headFailureText(why))
+        assertEquals("HEAD-T99", headFailureText("HEAD-T99"))
+        val lights = parseHeadCheck("""{"selftest":{"ok":false,"ran":true,"why":"failed","lights_ok":false,"lights_code":"HEAD-T05","checks":[{"n":1,"ok":true,"code":"none"}]}}""")!!
+        assertFalse(lights.passed)
+        assertEquals(listOf("HEAD-T05"), lights.failed)
+    }
+
+    @Test fun `only a whole power from 1 to 100 can be confirmed for an actuator`() {
+        for (text in listOf("1", "50", " 100 ")) assertTrue(text, headPowerValid(text))
+        for (text in listOf("", "0", "101", "-5", "2.5", "abc")) assertFalse(text, headPowerValid(text))
     }
 
     @Test fun `the files of a printer are read and a name is never a path`() {

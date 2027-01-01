@@ -40,6 +40,8 @@ import es.electrohobby3d.eh3d.model.Quality
 import es.electrohobby3d.eh3d.model.readableInk
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
+import java.text.DateFormat
+import java.util.Date
 
 /** The levels of the ring that the screen offers; 0 turns it off (or, for the picture, leaves it as it is). */
 val LightLevels = listOf(0, 30, 60, 80)
@@ -125,6 +127,8 @@ fun QualityCard(model: Eh3dViewModel, machineId: String) {
         Title(tr("Verificación de calidad"))
         Verdict(q, busy)
         if (q != null && !busy) {
+            // the server keeps the last check, also after another job: the verdict says when it was made
+            if (q.at > 0) Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(q.at * 1000)), color = Forge.Dim, style = MaterialTheme.typography.bodySmall)
             if (q.holesTotal > 0) Text("${q.holesOk}/${q.holesTotal} " + tr("agujeros bien"), color = if (q.holesOk == q.holesTotal) Forge.Green else Forge.Danger, style = MaterialTheme.typography.titleMedium)
             q.channelMm?.let { Text(tr("ancho de canal") + " " + "%.2f mm".format(java.util.Locale.ROOT, it), color = Forge.Text) }
             q.findings.take(6).forEach { f -> Text(findingText(f), color = if (f.fails) Forge.Danger else Forge.Orange, style = MaterialTheme.typography.bodyMedium) }

@@ -24,7 +24,7 @@ The iPhone app (EH3D-IOS-CONTROL) is a port of this one: whatever one app learns
 | Where the setting of the summary is kept | `SharedPreferences` | The preference store of the app |
 | Notices with the app closed | A periodic job (WorkManager, every 15 minutes at best) | Only while the app is in sight |
 | An address with a path after the host (`http://192.168.0.5:8080/x`) | The path is dropped | The address is refused |
-| Two addresses for one installation (at home and away) | Not there | `DualEndpoint` |
+| Two addresses for one installation (at home and away) | Not there | Not there (`DualEndpoint` is in the package; the app does not use it) |
 | The search for the server on the local network (`_eh3d._tcp`, off by default) | `NsdManager` (`ServerDiscovery.kt`), IPv4 addresses only; the person chooses what it found | Bonjour (`NWBrowser`) needs the permission of the local network (`NSLocalNetworkUsageDescription`) and is to be tried on an iPhone: not there until then |
 | The permission of the local network | From Android 17 the app declares `ACCESS_LOCAL_NETWORK` (*Nearby devices*), asks for it before the first connection saying what it is for, and says while it is missing (not tried on a phone) | The system asks by itself at the first connection, with the sentence of `NSLocalNetworkUsageDescription`; the app does not know the answer and shows the server as not reached (not tried on an iPhone) |
 | Updates | Downloads the APK and hands it to the installer | Tells that a version exists and links to it |
@@ -49,7 +49,7 @@ The iPhone app (EH3D-IOS-CONTROL) is a port of this one: whatever one app learns
 * The update of the firmware of a drilling node is the same in both apps: two files are chosen, the server checks them and the person confirms with the password and the code behind the phone's lock. Neither app registers or revokes a node (EH3D-STUDIO does).
 * A change of the security page that lowers the security is asked for the same way in both apps: the server refuses it, the app asks for the password (and the code) and sends it once more.
 * A stop of a machine of a plugin that the server refused because the session had ended is not sent again after signing in (the stops of the drilling and routing machines are): the person is told at once that it did not arrive and to use the physical stop.
-* Jog (moving an axis by hand) and a live progress stream of a job: the server has no route for jog and sends progress only in the job (`percent`, `items_done`, `holes_done`, `estimate_s`), which both apps already show; they will follow when the server offers the route.
+* A live progress stream of a job: the server has no such route and sends progress only in the job (`percent`, `items_done`, `holes_done`, `estimate_s`), which both apps already show; they will follow when the server offers it.
 
 ## Not run yet
 

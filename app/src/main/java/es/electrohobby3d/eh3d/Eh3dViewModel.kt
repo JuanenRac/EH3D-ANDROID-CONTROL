@@ -1991,7 +1991,11 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         val here = page
         viewModelScope.launch {
             try { val found = api.inspect(machineId, light, holeMm); if (page == here) quality = found; refresh() }
-            catch (error: ApiException) { if (error.unauthorized) signOutQuietly() else message = errorText(error) }
+            catch (error: ApiException) {
+                // the verdict of an earlier check is not the one of what is in front of the camera now
+                if (page == here) { quality = null; qualityLooked = true }
+                if (error.unauthorized) signOutQuietly() else message = errorText(error)
+            }
             finally { qualityBusy = false }
         }
     }

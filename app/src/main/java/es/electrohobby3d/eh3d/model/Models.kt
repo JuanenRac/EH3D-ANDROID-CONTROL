@@ -281,7 +281,11 @@ fun parseHead(text: String): HeadStatus {
 data class Finding(val code: String, val hole: Int?, val fails: Boolean)
 
 /** The answer of a quality check: `ok`, `not_ok` or `unknown` (the picture was too poor to judge), how many holes were right, how wide the milled channels are and what was found. */
-data class Quality(val verdict: String, val holesTotal: Int, val holesOk: Int, val channelMm: Double?, val findings: List<Finding>)
+data class Quality(
+    val verdict: String, val holesTotal: Int, val holesOk: Int, val channelMm: Double?, val findings: List<Finding>,
+    /** When the server made the check (seconds since 1970); 0 when it does not say. It keeps the last one, also after another job. */
+    val at: Long = 0,
+)
 
 fun parseQuality(text: String): Quality {
     val j = JSONObject(text)
@@ -295,7 +299,7 @@ fun parseQuality(text: String): Quality {
         val f = list!!.getJSONObject(i)
         Finding(f.str("code"), if (f.has("hole") && !f.isNull("hole")) f.optInt("hole") else null, f.optBoolean("fails", true))
     }
-    return Quality(j.str("verdict", "unknown"), holes?.length() ?: 0, ok, width, findings)
+    return Quality(j.str("verdict", "unknown"), holes?.length() ?: 0, ok, width, findings, j.optLong("at", 0))
 }
 
 /** The ring of LEDs as the node says it. */
