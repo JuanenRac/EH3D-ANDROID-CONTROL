@@ -12,6 +12,7 @@ import es.electrohobby3d.eh3d.model.HeadOn
 import es.electrohobby3d.eh3d.model.mayWithdraw
 import es.electrohobby3d.eh3d.model.dispenserPhaseText
 import es.electrohobby3d.eh3d.model.headFailureText
+import es.electrohobby3d.eh3d.model.headPowerValid
 import org.junit.Assert.assertNotEquals
 import es.electrohobby3d.eh3d.model.parseHeadCheck
 import es.electrohobby3d.eh3d.model.parseHeadOutputs
@@ -114,6 +115,11 @@ class ServerRecordsTest {
         val lights = parseHeadCheck("""{"selftest":{"ok":false,"ran":true,"why":"failed","lights_ok":false,"lights_code":"HEAD-T05","checks":[{"n":1,"ok":true,"code":"none"}]}}""")!!
         assertFalse(lights.passed)
         assertEquals(listOf("HEAD-T05"), lights.failed)
+    }
+
+    @Test fun `only a whole power from 1 to 100 can be confirmed for an actuator`() {
+        for (text in listOf("1", "50", " 100 ")) assertTrue(text, headPowerValid(text))
+        for (text in listOf("", "0", "101", "-5", "2.5", "abc")) assertFalse(text, headPowerValid(text))
     }
 
     @Test fun `the files of a printer are read and a name is never a path`() {

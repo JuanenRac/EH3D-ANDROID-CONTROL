@@ -80,6 +80,9 @@ data class HeadActuator(val id: Int, val configured: Boolean, val percent: Int, 
 /** What a head node says of its outputs; [dispenserPhase] is `idle`, `pulsing`, `retracting` or `priming`. */
 data class HeadOutputs(val actuators: List<HeadActuator>, val dispenserConfigured: Boolean, val dispenserPhase: String)
 
+/** Whether the power typed for an actuator of a head can be sent: a whole number from 1 to 100. */
+fun headPowerValid(text: String): Boolean = (text.trim().toIntOrNull() ?: 0) in 1..100
+
 /** What follows an actuator that the head switched off by itself because its time ran out. */
 fun timedOutMark(timedOut: Boolean): String = if (timedOut) " ⏱" else ""
 

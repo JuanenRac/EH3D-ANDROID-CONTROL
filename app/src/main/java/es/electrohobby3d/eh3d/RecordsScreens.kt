@@ -48,6 +48,7 @@ import es.electrohobby3d.eh3d.model.dispenserPhaseText
 import es.electrohobby3d.eh3d.model.headFailureText
 import es.electrohobby3d.eh3d.model.mayWithdraw
 import es.electrohobby3d.eh3d.model.safeFileName
+import es.electrohobby3d.eh3d.model.headPowerValid
 import es.electrohobby3d.eh3d.model.skippedMark
 import es.electrohobby3d.eh3d.model.timedOutMark
 import java.text.DateFormat
@@ -237,7 +238,7 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
             n.id, question, tr("CONFIRMAR"), tr("Cancelar"), true,
             onConfirm = {
                 val order = when (ask) {
-                    is HeadAsk.Actuator -> percent.trim().toIntOrNull()?.takeIf { it in 1..100 }?.let { HeadOn.Actuator(ask.id, it) }
+                    is HeadAsk.Actuator -> percent.trim().toIntOrNull()?.takeIf { headPowerValid(percent) }?.let { HeadOn.Actuator(ask.id, it) }
                     HeadAsk.Pulse -> HeadOn.Pulse
                     HeadAsk.Prime -> HeadOn.Prime
                     HeadAsk.Check -> HeadOn.Check
@@ -259,6 +260,8 @@ fun HeadOutputsBlock(n: PnpNode, model: Eh3dViewModel) {
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
             },
+            // confirming is offered only when there is something that can be sent: a button that does nothing says nothing
+            ready = password.isNotEmpty() && (ask !is HeadAsk.Actuator || headPowerValid(percent)),
         )
     }
 }
