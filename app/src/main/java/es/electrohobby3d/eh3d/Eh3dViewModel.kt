@@ -2008,7 +2008,7 @@ class Eh3dViewModel(application: Application) : AndroidViewModel(application) {
         error.code == "head_unreachable" -> tr("El nodo del cabezal no responde.")
         error.code == "bad_policy" || error.code == "weak_confirm_required" || error.code == "forbidden_scope" -> policyErrorText(error)
         ErrorTexts.phrase(error.code) != null -> ErrorTexts.phrase(error.code).orEmpty().let { if (keepsDetail(error.code)) withDetail(it, error.code, error.message) else it }
-        ServerErrors.text(error.code, Tr.language) != null -> ServerErrors.text(error.code, Tr.language).orEmpty()
+        ServerErrors.text(error.code, Tr.language) != null -> ServerErrors.text(error.code, Tr.language).orEmpty().let { if (keepsDetail(error.code)) withDetail(it, error.code, error.message) else it }
         error.status == 403 -> tr("Su usuario solo puede ver: no puede hacer esto.")
         else -> trf("El servidor respondió: %s", error.message ?: error.code)
     }

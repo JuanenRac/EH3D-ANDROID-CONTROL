@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **A G-code job refused by the keep-out boxes is explained** in the eight languages (`422 keepout_crossed` and `422 keepout_unchecked`), with the box and the line that the server names; the copies of the catalog of refusals and of the settings contract follow the server. Not compiled or tried on a phone or a machine yet.
 - **A machine held by an interlock keeps its emergency stop** (as in the iPhone app): the server latches it before it talks to the machine, so it may still be moving. Not compiled or tried on a phone or a machine yet.
 - **More fixes of the iPhone app, ported (not compiled or tried on a phone yet):** the link is called old 15 seconds after the last good answer even when nothing has failed; drill diameters of a file in inches are shown in millimetres, and without a unit when the file declares none; another program starts from its first line; with the question before sending switched off, the summary of the job is on the page; a measure, an inspection or a spindle reading that arrives late is shown only on the page that asked for it; a pause with no answer says that it may have arrived.
 - **Nothing of a server stays on screen after the session ends**, also when it expires. The warnings of a stop are cleared on signing in to another server, and a stop kept from an ended session is only sent again to its own server.
