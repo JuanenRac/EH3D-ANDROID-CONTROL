@@ -24,7 +24,7 @@ The iPhone app (EH3D-IOS-CONTROL) is a port of this one: whatever one app learns
 | Where the setting of the summary is kept | `SharedPreferences` | The preference store of the app |
 | Notices with the app closed | A periodic job (WorkManager, every 15 minutes at best) | Only while the app is in sight |
 | An address with a path after the host (`http://192.168.0.5:8080/x`) | The path is dropped | The address is refused |
-| Two addresses for one installation (at home and away) | Not there | `DualEndpoint` |
+| Two addresses for one installation (at home and away) | Not there | Not there (`DualEndpoint` is in the package; the app does not use it) |
 | The search for the server on the local network (`_eh3d._tcp`, off by default) | `NsdManager` (`ServerDiscovery.kt`), IPv4 addresses only; the person chooses what it found | Bonjour (`NWBrowser`) needs the permission of the local network (`NSLocalNetworkUsageDescription`) and is to be tried on an iPhone: not there until then |
 | The permission of the local network | From Android 17 the app declares `ACCESS_LOCAL_NETWORK` (*Nearby devices*), asks for it before the first connection saying what it is for, and says while it is missing (not tried on a phone) | The system asks by itself at the first connection, with the sentence of `NSLocalNetworkUsageDescription`; the app does not know the answer and shows the server as not reached (not tried on an iPhone) |
 | Updates | Downloads the APK and hands it to the installer | Tells that a version exists and links to it |
